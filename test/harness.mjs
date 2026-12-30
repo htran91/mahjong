@@ -10,7 +10,8 @@ export const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // One local server with its own port and its own empty storage, so test files can run side by side.
 export class Server {
-  constructor(port) {
+  constructor(port, vars = { STALL_SECONDS: 2 }) {
+    this.vars = Object.entries(vars).flatMap(([k, v]) => ['--var', `${k}:${v}`]);
     this.port = port;
     this.host = `127.0.0.1:${port}`;
     this.state = mkdtempSync(path.join(tmpdir(), 'mahjong-test-'));
@@ -19,7 +20,7 @@ export class Server {
     let output = '';
     this.child = spawn(process.execPath, [path.join(ROOT, 'node_modules/wrangler/bin/wrangler.js'), 'dev',
       '--ip', '127.0.0.1', '--port', String(this.port), '--inspector-port', String(this.port + 1000),
-      '--persist-to', this.state, '--var', 'STALL_SECONDS:2'],
+      '--persist-to', this.state, ...this.vars],
     { cwd: ROOT, env: { ...process.env, CI: '1' }, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
     this.child.stdout.on('data', d => { output += d; });
     this.child.stderr.on('data', d => { output += d; });

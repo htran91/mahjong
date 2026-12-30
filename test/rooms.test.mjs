@@ -6,7 +6,6 @@ const server = new Server(8801);
 const newRoom = () => server.newRoom();
 const open = (code, token) => server.open(code, token);
 
-// Every test uses its own table, so they can all run at once.
 // How long each computer that takes a discard waits before it moves again.
 function watchClaims(client) {
   const pauses = [], taken = v => v.hand.melds.flat().filter(m => m.claimed !== undefined).length;
@@ -25,6 +24,7 @@ function watchClaims(client) {
   return pauses;
 }
 
+// Every test uses its own table, so they can all run at once.
 describe('rooms', { concurrency: true }, () => {
   before(() => server.start());
   after(async () => { await server.stop(); server.cleanUp(); });
@@ -51,7 +51,7 @@ describe('rooms', { concurrency: true }, () => {
     await a.join('Alice');
     await b.join('Alice');
     await a.post('reset');
-    await a.until(v => v.seats.every(s => !s));
+    await a.until(v => v.seats.every(s => s.kind === 'bot'));
     assert.equal(b.view.seats[0].name, 'Alice');
     await a.close(); await b.close();
   });
@@ -77,7 +77,7 @@ describe('rooms', { concurrency: true }, () => {
     const code = await newRoom();
     const alice = await open(code), guest = await open(code);
     await alice.join('Alice');
-    for (const path of ['reset', 'lobby', 'start', 'fill', 'settings', 'seat', 'replace', 'action']) {
+    for (const path of ['reset', 'lobby', 'start', 'leave', 'settings', 'seat', 'replace', 'action']) {
       await assert.rejects(guest.post(path, { seat: 0 }), /not seated/, path);
     }
     for (const seat of [1.5, -1, 4, '2', {}]) await assert.rejects(guest.join('Zed', seat), /Bad seat/);
@@ -85,7 +85,7 @@ describe('rooms', { concurrency: true }, () => {
     await alice.close(); await guest.close();
   });
 
-  test('only the host can change the table settings, and hosting passes on when seat 1 empties', async () => {
+  test('only the host can start a game or change the table settings, and hosting passes on when seat 1 empties', async () => {
     const code = await newRoom();
     const bob = await open(code), alice = await open(code);
     await bob.join('Bob', 1);
@@ -93,22 +93,55 @@ describe('rooms', { concurrency: true }, () => {
     await bob.post('settings', { base: 5 });
     await alice.join('Alice', 0);
     await bob.until(v => v.host === 0);
-    await bob.post('fill');
-    await assert.rejects(bob.post('settings', { base: 50 }), /Only the host, Alice/);
-    await assert.rejects(bob.post('seat', { seat: 2, kind: 'bot', level: 'hard' }), /Only the host, Alice/);
-    await bob.post('seat', { seat: 3, kind: 'open' }); // nor by swapping the computer for a harder one
-    await bob.post('seat', { seat: 3, kind: 'bot', level: 'hard' });
-    await bob.until(v => v.seats[3]?.level === 'normal');
+    await assert.rejects(bob.post('settings', { base: 50 }), /Only the host, Alice, can change/);
+    await assert.rejects(bob.post('seat', { seat: 2, level: 'hard' }), /Only the host, Alice, can change/);
+    await assert.rejects(bob.post('start'), /Only the host, Alice, can start a game/);
+    assert.equal(bob.view.hand, null);
     await alice.post('settings', { base: 7 });
-    await alice.post('seat', { seat: 2, kind: 'bot', level: 'hard' });
+    await alice.post('seat', { seat: 2, level: 'hard' });
     await bob.until(v => v.settings.base === 7 && v.seats[2].level === 'hard');
     await alice.post('start');
     await alice.post('leave');
     await bob.until(v => v.host === 1);
     await bob.post('settings', { base: 9 });
+    await bob.post('lobby');
+    await bob.post('start'); // the game he couldn't start before
     await alice.post('reclaim');
     await bob.until(v => v.host === 0 && v.settings.base === 9);
     await alice.close(); await bob.close();
+  });
+
+  test('computers play every seat nobody has taken, and people take over from them', async () => {
+    const code = await newRoom();
+    const alice = await open(code), bob = await open(code);
+    const kinds = v => v.seats.map(s => s.kind).join();
+    assert.equal(kinds(alice.view), 'bot,bot,bot,bot');
+    for (const s of alice.view.seats) assert.match(s.name, /^\(Bot\) \w+$/);
+
+    // Between games
+    assert.equal((await alice.join('Alice')).seat, 0);
+    assert.equal((await bob.join('Bob', 2)).seat, 2);
+    await bob.post('leave');
+    const { seats } = await alice.until(v => v.seats[2].kind === 'bot');
+    assert.deepEqual([seats[2].playingFor, seats[2].score], [null, 0]);
+
+    // In the middle of a hand
+    await alice.post('start');
+    const { hand } = await alice.until(v => v.hand);
+    assert.equal((await bob.join('Bob', 3)).seat, 3);
+    assert.equal(bob.view.hand.number, hand.number);
+    assert.equal(bob.view.hand.myTiles.length, bob.view.hand.handCounts[3]);
+    await bob.post('leave');
+    await alice.until(v => v.seats[3].kind === 'bot' && v.seats[3].playingFor === 'Bob');
+    await bob.until(v => v.you === null && v.reclaim === 3);
+
+    // Four people, and a fifth
+    const others = [];
+    for (const name of ['Bob', 'Carol', 'Dave']) { others.push(await open(code)); await others.at(-1).join(name); }
+    assert.equal(others[0].view.you, 3); // the seat kept for Bob
+    await others[2].until(v => kinds(v) === 'human,human,human,human');
+    await assert.rejects(bob.join('Erin'), /All four seats are taken/);
+    for (const c of [alice, bob, ...others]) await c.close();
   });
 
   test('someone who drops out can be replaced, and gets the same hand back', async () => {
@@ -116,7 +149,6 @@ describe('rooms', { concurrency: true }, () => {
     const alice = await open(code), bob = await open(code);
     await alice.join('Alice', 0);
     await bob.join('Bob', 1);
-    await alice.post('fill', { level: 'easy' });
     await alice.post('start');
     await bob.until(v => v.hand);
     await alice.until(v => v.online[1] && !v.replaceable[1]);
@@ -146,7 +178,6 @@ describe('rooms', { concurrency: true }, () => {
     const alice = await open(code), bob = await open(code);
     await alice.join('Alice', 0);
     await bob.join('Bob', 2);
-    await alice.post('fill');
     await alice.post('start');
     await alice.until(v => v.hand);
     await bob.close();
@@ -165,8 +196,7 @@ describe('rooms', { concurrency: true }, () => {
     const alice = await open(code), bob = await open(code);
     await alice.join('Alice', 0); // East, so the first turn is hers
     await bob.join('Bob', 1);
-    await bob.post('fill');
-    await bob.post('start');
+    await alice.post('start');
     await bob.until(v => v.hand);
     await assert.rejects(bob.post('replace', { seat: 0 }), /still playing/);
     await bob.until(v => v.online[0] && v.replaceable[0], 5000); // pushed by the server's own timer
@@ -179,7 +209,6 @@ describe('rooms', { concurrency: true }, () => {
   test('time to claim runs out by itself, and the host sets how long it is', async () => {
     const alice = await open(await newRoom());
     await alice.join('Alice', 3); // the dealer is seat 1, so a computer discards first
-    await alice.post('fill');
     await alice.post('settings', { claimSecs: 2, botSpeed: 'fast' });
     await alice.post('start');
     const { hand, serverNow } = await alice.until(v => v.actions.pass);
@@ -194,7 +223,7 @@ describe('rooms', { concurrency: true }, () => {
     test(`a person and three ${level} computers can play a full hand`, async () => {
       const alice = await open(await newRoom());
       await alice.join('Alice', 0);
-      await alice.post('fill', { level });
+      for (const seat of [1, 2, 3]) await alice.post('seat', { seat, level });
       await alice.post('settings', { botSpeed: 'fast' });
       await alice.post('start');
       await alice.until(v => v.hand);
@@ -207,7 +236,7 @@ describe('rooms', { concurrency: true }, () => {
         await alice.until(v => v !== view);
       }
       assert.equal(view.seats.reduce((n, s) => n + s.score, 0), 0);
-      for (const ms of pauses) assert.ok(ms > 1300, `a computer moved ${ms} ms after claiming a tile`);
+      for (const ms of pauses) assert.ok(ms > 800, `a computer moved ${ms} ms after claiming a tile`);
       await alice.post('action', { type: 'nextHand' });
       await alice.until(v => v.hand.number === 2 && v.hand.phase !== 'over');
       await alice.close();

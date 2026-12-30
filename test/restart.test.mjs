@@ -10,7 +10,6 @@ test('a game survives the server restarting', async () => {
   const code = await server.newRoom();
   const alice = await server.open(code);
   await alice.join('Alice', 0);
-  await alice.post('fill');
   await alice.post('start');
   const { myTiles } = (await alice.until(v => v.hand)).hand;
   await server.stop();

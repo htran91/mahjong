@@ -96,12 +96,19 @@
   }
   .tile.back { --c: 6; --r: 4; }
   .tile.claimed { filter: sepia(0.45) brightness(0.9); }
-  .tile.last, .tile.win { box-shadow: var(--pxb-gold); }
+  .tile.win { box-shadow: var(--pxb-gold); }
+  /* The latest discard. The dark outer edge keeps the gold from melting into the
+     ivory tiles beside it. It pulses while there is time to claim it. */
+  .tile.last { --ring: clamp(3px, calc(var(--w) * 0.22), var(--ring-max, 5px)); z-index: 2; box-shadow: 0 0 0 var(--ring) var(--gold), 0 0 0 calc(var(--ring) + 2px) var(--ink); }
+  .pond .tile.last { translate: min(var(--ring), var(--nudge, 4px)) calc(var(--ring) - 1px); } /* it's last in its pile, so move it into the space there, off its neighbours */
+  .tile.last.live { animation: call 0.9s steps(2, jump-none) infinite alternate; }
+  .tile.last.live.pop { animation: pop 0.3s steps(4), call 0.9s steps(2, jump-none) 0.3s infinite alternate; }
+  @keyframes call { to { box-shadow: 0 0 0 calc(var(--ring) + 1px) #ffe23d, 0 0 0 calc(var(--ring) + 3px) var(--ink); } }
   .tile.pop { animation: pop 0.3s steps(4); }
   @keyframes pop { from { transform: translateY(-40%); opacity: 0; } to { transform: none; opacity: 1; } }
 
   .timer { width: min(180px, 36vw); height: 6px; background: rgba(0,0,0,0.35); overflow: hidden; box-shadow: var(--pxb); }
-  .timer i { display: block; height: 100%; background: #a9c8f5; transform-origin: left; animation: drain linear forwards; }
+  .timer i { display: block; height: 100%; background: #a9c8f5; transform-origin: left; animation: drain var(--left) linear forwards; }
   @keyframes drain { from { transform: scaleX(var(--from, 1)); } to { transform: scaleX(0); } }
   .tile.xs { --w: 18px; }
   .tile.sm { --w: 26px; }
@@ -180,11 +187,8 @@
   .slot-top { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 7px; font-size: 0.875rem; color: var(--muted); }
   .slot-name { font-size: 1.0625rem; font-weight: 600; display: flex; align-items: center; gap: 7px; min-height: 26px; }
   .slot-name .nm, .bot-row .nm, .standings .nm { min-width: 0; overflow-wrap: anywhere; }
-  .slot-name.open { color: var(--muted); font-weight: 500; }
   .slot-actions { display: flex; gap: 6px; align-items: center; min-height: 44px; }
   .slot .seg button { padding: 5px 8px; font-size: 0.875rem; min-width: 44px; }
-  .slot .remove { width: 40px; height: 40px; font-size: 1rem; color: var(--muted); }
-  .slot .remove:hover { color: var(--text); }
   .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
   .field label { display: block; font-size: 0.9375rem; color: var(--muted); margin-bottom: 6px; }
   .field b { font-size: 1.0625rem; }
@@ -194,6 +198,7 @@
   .stepper span { min-width: 40px; text-align: center; font-size: 1.375rem; }
   .lobby-cta { display: flex; gap: 6px; }
   .lobby-cta .btn { flex: 1; min-height: 52px; }
+  .lobby-cta .wait { flex: 1; margin: 0; padding: 12px 10px; text-align: center; text-wrap: balance; line-height: 1.35; overflow-wrap: anywhere; }
   #lobby-cta { position: sticky; bottom: 0; z-index: 2; padding: 12px 0 calc(16px + var(--safe-b)); background: linear-gradient(180deg, transparent, var(--felt-deep) 12px); }
   #lobby-cta:empty { display: none; }
   .err { color: #ffb4a8; font-size: 0.9375rem; line-height: 1.4; margin-top: 10px; }
@@ -245,8 +250,6 @@
     padding: 7px 8px; display: flex; flex-direction: column; gap: 5px;
     cursor: pointer; transition: border-color 0.2s, box-shadow 0.2s;
   }
-  .seat.turn { border-color: rgba(236,185,79,0.75); box-shadow: 0 0 0 2px rgba(236,185,79,0.18), 0 0 18px rgba(236,185,79,0.18); }
-  .seat.waiting { border-color: rgba(169,200,245,0.6); }
   .seat-head { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .seat-line { display: flex; align-items: center; gap: 5px; min-width: 0; }
   .seat-line .nm { font-weight: 600; font-size: 0.9375rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -277,13 +280,14 @@
     background: radial-gradient(90% 90% at 50% 50%, rgba(255,255,255,0.05), rgba(0,0,0,0.12));
     border: 1px solid var(--line); border-radius: 16px;
     box-shadow: inset 0 0 40px rgba(0,0,0,0.25);
-    display: grid; gap: 4px 6px; padding: 6px;
+    display: grid; gap: 10px; padding: 8px 10px; /* the gap keeps the piles apart, and leaves room for the ring round the latest tile */
     grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
-    grid-template-areas: "pl pt pr" "pl cc pr" "pl pb pr";
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "pl pt pr" "pl pb pr";
     overflow: hidden;
   }
-  .pond { display: grid; gap: calc(var(--pw) * 0.14) 2px; align-content: start; justify-content: center; min-height: 0; }
+  .pond { display: grid; gap: calc(var(--pw) * 0.14) var(--pg, 2px); align-content: start; justify-content: center; min-height: 0; }
+  @media (min-width: 700px) and (min-height: 541px) { .felt { padding: 14px 16px; gap: 16px; --ring-max: 6px; --nudge: 6px; } }
   .pond { cursor: pointer; }
   .pond .tile { --w: var(--pw); }
   #pond-left, #pond-right { grid-template-columns: repeat(var(--side-cols), var(--pw)); align-content: center; }
@@ -291,44 +295,6 @@
   #pond-left { grid-area: pl; } #pond-right { grid-area: pr; }
   #pond-top { grid-area: pt; align-content: end; } #pond-bottom { grid-area: pb; }
 
-  /* Small turn arrow in the middle of the table: points at whoever is up. */
-  .turn-ind {
-    grid-area: cc; place-self: center; width: max(26px, calc(var(--pw) * 1.25)); aspect-ratio: 1; border-radius: 50%;
-    display: grid; place-items: center; background: rgba(0,0,0,0.28); border: 1px solid var(--line); color: var(--muted);
-    transition: background 0.2s, color 0.2s, box-shadow 0.2s;
-  }
-  .turn-ind svg { width: 62%; height: 62%; transition: transform 0.25s ease; }
-  .turn-ind.on { background: var(--gold); color: #2a1c03; border-color: transparent; box-shadow: 0 0 14px rgba(236,185,79,0.6); }
-  .turn-ind.mine { animation: glow 1.4s ease-in-out infinite; }
-  .turn-ind.off { visibility: hidden; }
-
-  /* Shown for every discard, so it's small: it sits over the turn arrow and hides
-     as little of the discards as it can. The tile grows with the felt. */
-  .felt { container-type: size; }
-  .callout {
-    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3;
-    display: grid; grid-template-columns: auto auto; gap: 1px 10px; width: max-content; padding: 5px 12px 5px 8px;
-    animation: rise 0.2s ease-out;
-  }
-  .callout .tile.big { --w: clamp(30px, 14cqh, 52px); grid-area: 1 / 1 / 3; align-self: center; }
-  .callout .who { font-size: 0.875rem; color: var(--muted); display: flex; gap: 0.3em; align-self: end; white-space: nowrap; }
-  .callout .who .nm { max-width: 6.5em; overflow: hidden; text-overflow: ellipsis; }
-  .callout .what { font-size: 1.25rem; line-height: 1; align-self: start; }
-  @keyframes rise { from { opacity: 0; transform: translate(-50%, -44%); } }
-
-  /* Call bubbles (碰 / 吃 / 槓 / 花 / 胡) */
-  .bubble {
-    position: fixed; z-index: 30;
-    transform: translate(-50%, -50%);
-    background: linear-gradient(180deg, #fff6df, #f1d9a2); color: #6a1a12;
-    font-size: 1.375rem; padding: 6px 14px;
-    box-shadow: 0 8px 22px rgba(0,0,0,0.45); white-space: nowrap; pointer-events: none;
-    animation: bub var(--stay, 1.5s) ease forwards;
-  }
-  .bubble .cj { font-family: var(--cjk); font-size: 1.3rem; margin-right: 4px; }
-  .bubble.win { background: linear-gradient(180deg, #ff7b6b, #c0322a); color: #fff; font-size: 1.6rem; }
-  .bubble.flower { background: linear-gradient(180deg, #ffe1f0, #f2b3d1); color: #6b1747; font-size: 1.2rem; }
-  @keyframes bub { 0% { opacity: 0; transform: translate(-50%, -30%) scale(0.6); } 8% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); } 14% { transform: translate(-50%, -50%) scale(1); } 88% { opacity: 1; transform: translate(-50%, -50%); } 100% { opacity: 0; transform: translate(-50%, -85%); } }
   /* A claimed tile on its way from the discards to whoever took it. */
   .tile.flying { position: fixed; z-index: 29; margin: 0; pointer-events: none; transform-origin: 0 0; box-shadow: 0 0 0 2px var(--gold), 0 6px 0 2px rgba(0,0,0,0.35); }
   .tile.landing { visibility: hidden; }
@@ -337,7 +303,6 @@
   .me { flex-shrink: 0; position: relative; display: flex; flex-direction: column; gap: 2px; }
   .me-head { display: flex; align-items: center; gap: 7px; font-size: 0.9375rem; min-height: 28px; min-width: 0; position: relative; padding: 0 2px; }
   .me-head .nm { font-weight: 600; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .me-head.turn .nm { color: var(--gold); }
   .me-head .sc { font-size: 1.25rem; }
   .me-head .spacer { flex: 1; }
   .me-head .flowers { flex-shrink: 0; }
@@ -417,8 +382,7 @@
     .seat-line .nm { font-size: 1.0625rem; }
     .seat-meta { font-size: 0.9375rem; } .seat-meta .sc { font-size: 1.3rem; }
     .chips { height: 36px; } .chip { font-size: 0.9375rem; padding: 5px 12px; }
-    .felt { padding: 14px; gap: 8px 10px; border-radius: 22px; }
-    .me-head { font-size: 1.0625rem; } .me-head .sc { font-size: 1.4rem; }
+    .me-head { font-size: 1.0625rem; align-self: center; padding: 2px 14px; margin-bottom: 6px; } .me-head .sc { font-size: 1.4rem; }
     .status { font-size: 1.0625rem; }
     .btn { font-size: 1.375rem; } .btn.small { font-size: 1.25rem; }
   }
@@ -441,8 +405,7 @@
     #seat-top .seat-melds { flex: 1 0 auto; flex-wrap: nowrap; }
     .seat { padding: 5px 6px; gap: 3px; }
     .seat-meta { font-size: 0.8125rem; } .seat-line .nm { font-size: 0.875rem; }
-    .felt { padding: 4px; gap: 2px 4px; }
-    .turn-ind { width: 22px; }
+    .felt { padding: 6px 10px; }
     .hand .tile.selected { transform: translateY(calc(var(--hw) * -0.18)); }
     .me { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; }
     .dock { display: contents; }
@@ -457,7 +420,6 @@
     .choices .btn { white-space: nowrap; }
     .status { position: fixed; top: calc(var(--safe-t) + 3px); right: calc(max(8px, env(safe-area-inset-right)) + 54px); width: 43vw; height: 38px; min-height: 0; font-size: 0.875rem; line-height: 1.2; justify-content: flex-end; text-align: right; align-content: center; gap: 3px 6px; }
   }
-  .L-land:has(.choices) .callout { display: none; } /* the options cover it, and show the same tile */
   @media (orientation: landscape) and (max-height: 540px) and (max-width: 740px) {
     .me-head .nm, .me-head .flowers { display: none; }
     .me-head .fl-count { display: inline; }
@@ -538,14 +500,14 @@
      Matches the pixel tile art: square corners, 2px notched ink borders
      (--pxb), hard drop shadows, stepped animations and pixel fonts. Kept in
      one block so the look can be tuned in one place. */
-  h2, h3, .btn, .bar button, .stepper span, .standings .d, .standings .t, .tai-list li span:last-child, .sc, .bubble, .callout .what {
+  h2, h3, .btn, .bar button, .stepper span, .standings .d, .standings .t, .tai-list li span:last-child, .sc, .bubble {
     font-family: var(--px); font-weight: 400; font-synthesis: none; /* Jersey 20 has one weight */
   }
   .lobby-head h1 { font-family: var(--logo); font-size: 2.1rem; letter-spacing: 0.04em; color: var(--gold); text-shadow: 0 3px 0 var(--ink); }
   .sheet h2 { color: var(--gold); text-shadow: 0 2px 0 var(--ink); }
 
-  .btn, .icon-btn, .chip, .panel, .seat, .felt, .menu, .sheet, .callout, .bubble, #toast, .seg, .stepper,
-  .bar button, .turn-ind, .wind, .lvl, .meld, .flowers, .slot, .name-row input, .seg button, .menu button, .menu a { border-radius: 0 !important; }
+  .btn, .icon-btn, .chip, .panel, .seat, .felt, .menu, .sheet, .bubble, #toast, .seg, .stepper,
+  .bar button, .wind, .lvl, .meld, .flowers, .slot, .name-row input, .seg button, .menu button, .menu a { border-radius: 0 !important; }
 
   .btn {
     border: 0; background: var(--panel-2); box-shadow: var(--pxb), inset 0 -4px 0 rgba(0,0,0,0.28), var(--drop);
@@ -577,12 +539,16 @@
   .stepper { border: 0; background: rgba(0,0,0,0.35); box-shadow: var(--pxb); margin: 2px; }
 
   .seat { border: 0; background: var(--panel); box-shadow: var(--pxb), 0 4px 0 0 rgba(0,0,0,0.28); margin: 2px; }
-  .seat.turn { box-shadow: var(--pxb-gold), 0 4px 0 0 rgba(0,0,0,0.28); background: #23503f; }
-  .seat.waiting { box-shadow: 0 -2px 0 0 #82bae8, 0 2px 0 0 #82bae8, -2px 0 0 0 #82bae8, 2px 0 0 0 #82bae8; }
+  .me-head { background: var(--panel); box-shadow: var(--pxb); margin: 2px; padding: 0 8px; }
+  /* Whose turn it is. It stays on them until the next player's turn, so while a
+     discard can be claimed it shows who threw it. */
+  .seat.turn, .me-head.turn { background: #27573f; box-shadow: 0 0 0 4px var(--gold), 0 0 0 6px var(--ink); z-index: 1; }
+  .seat.turn .nm, .me-head.turn .nm { color: #ffd978; text-shadow: 0 2px 0 var(--ink); }
+  .seat.turn .seat-meta, .me-head.turn .fl-count { color: #cfe6d8; }
+  .turn .sc.pos { color: #b0f0c6 !important; } .turn .sc.neg { color: #ffc4bc !important; }
   .meld { background: rgba(0,0,0,0.25); }
   .flowers { background: rgba(196,82,124,0.3); }
   .mini-back { border-radius: 0; background: var(--back); box-shadow: 0 0 0 1px var(--ink); }
-  .me-head.turn .nm { color: var(--gold); text-shadow: 0 2px 0 var(--ink); }
 
   .felt {
     border: 0; background-color: var(--felt);
@@ -591,11 +557,6 @@
     box-shadow: var(--pxb), inset 0 0 0 4px rgba(0,0,0,0.14), var(--drop);
     margin: 2px;
   }
-  .turn-ind { border: 0; background: rgba(0,0,0,0.3); box-shadow: var(--pxb); }
-  .turn-ind svg { shape-rendering: crispEdges; transition: transform 0.2s steps(2); }
-  .turn-ind.on { background: var(--gold); box-shadow: var(--pxb), inset 0 -3px 0 var(--gold-deep); }
-  .turn-ind.mine { animation: blink 1s steps(2, jump-none) infinite; }
-  .callout { border: 0; background: #12241d; box-shadow: var(--pxb-gold), 0 8px 0 0 rgba(0,0,0,0.35); animation: none; }
 
   .bubble { background: var(--ivory); color: var(--ink); box-shadow: var(--pxb), 0 5px 0 0 rgba(0,0,0,0.35); padding: 6px 12px; animation-timing-function: steps(10); }
   .bubble .cj { font-family: var(--cjk); }
@@ -619,7 +580,8 @@
   .tai-list li { border-bottom: 2px dashed var(--line); }
 
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+    .timer i { animation-duration: var(--left) !important; } /* it tells the time, so it still has to run */
   }
 </style>
 </head>
@@ -640,7 +602,7 @@
     <div id="home" class="hidden">
       <div class="panel">
         <h2>Start a table</h2>
-        <p class="note">You get a private link to send to your friends. Computers can fill any empty seats.</p>
+        <p class="note">You get a private link to send to your friends. Computers play any seats nobody takes.</p>
         <div class="lobby-cta"><button class="btn primary" id="create">New private table</button></div>
         <div class="err" id="create-err"></div>
       </div>
@@ -667,6 +629,7 @@
 
     <div class="panel">
       <h2 id="seats-title">Seats</h2>
+      <p class="note" id="seats-note" style="margin-bottom:10px">Computers play every seat that nobody has taken.</p>
       <div class="seat-grid" id="seat-grid"></div>
     </div>
 
@@ -713,8 +676,6 @@
       <div class="pond" id="pond-left"></div>
       <div class="pond" id="pond-right"></div>
       <div class="pond" id="pond-bottom"></div>
-      <div class="turn-ind off" id="turn-ind" aria-hidden="true"><svg viewBox="0 0 8 8"><path d="M3 0h2v1h1v1h1v1h1v1H5v4H3V4H0V3h1V2h1V1h1z" fill="currentColor"/></svg></div>
-      <div class="callout hidden" id="callout"></div>
     </div>
   </div>
 
@@ -793,6 +754,7 @@
     <h3>If someone drops out</h3>
     <p>Refreshing or losing signal keeps your seat: open the table again in the same browser and carry on. If someone is gone, or holds everyone up for a minute, any other player can hand their seat to a computer, which keeps their tiles and score. When they come back they can take the seat over again.</p>
     <h3>Computer players</h3>
+    <p>Computers play every seat that nobody has taken, and anyone who joins takes over from one, even in the middle of a hand. If you leave your seat, a computer takes over from you.</p>
     <p><b>Easy</b> plays loosely and makes mistakes. <b>Normal</b> builds its hand efficiently. <b>Hard</b> looks ahead, tracks every tile it has seen, and plays defensively when someone looks close to winning.</p>
     <div class="sheet-actions"><button class="btn primary" data-close="rules">Got it</button></div>
   </div>
@@ -834,11 +796,11 @@ function tileHtml(id, cls = '', isType = false) {
   return `<div class="tile ${cls}"${isType ? '' : ` data-id="${id}"`} title="${typeName(t)}" style="--c:${c};--r:${r}"></div>`;
 }
 const backHtml = (cls = '') => `<div class="tile back ${cls}"></div>`;
-function meldHtml(m, cls = '') {
+function meldHtml(m, cls = '', robbed = null) { // robbed: a tile just added to a kong, which others may win on
   if (m.hidden) return `<div class="meld">${[0, 1, 2, 3].map(() => backHtml(cls)).join('')}</div>`;
   const tiles = m.tiles.slice().sort((a, b) => typeOf(a) - typeOf(b));
   return `<div class="meld">${tiles.map((id, i) =>
-    (m.concealed && (i === 0 || i === 3)) ? backHtml(cls) : tileHtml(id, `${cls} ${id === m.claimed ? 'claimed' : ''}`)).join('')}</div>`;
+    (m.concealed && (i === 0 || i === 3)) ? backHtml(cls) : tileHtml(id, `${cls} ${id === m.claimed ? 'claimed' : ''} ${id === robbed ? 'last live' : ''}`)).join('')}</div>`;
 }
 const flowersHtml = (ids, cls = '') => ids.length ? `<div class="flowers">${ids.slice().sort((a, b) => a - b).map(id => tileHtml(id, cls)).join('')}</div>` : '';
 
@@ -1043,32 +1005,27 @@ function renderLobby() {
   $('seat-grid').innerHTML = v.seats.map((p, i) => {
     const wind = playing ? WIND_CH[v.hand.seatWinds[i]] : WIND_CH[i];
     const top = `<div class="slot-top"><span class="wind ${playing && v.hand.dealer === i ? 'dealer' : ''}">${wind}</span>Seat ${i + 1}${p && p.score ? ` · <span class="sc ${scCls(p.score)}">${fmt(p.score)}</span>` : ''}${hostTag(i)}${i === v.you ? ' <span class="lvl">you</span>' : ''}</div>`;
-    if (!p) {
-      return `<div class="slot"><div class="slot-id">${top}<div class="slot-name open">Open</div></div><div class="slot-actions">
-        ${seated ? `<button class="btn small" data-add-bot="${i}">+ Computer</button>` : `<button class="btn small primary" data-sit="${i}">Sit here</button>`}
-      </div></div>`;
-    }
     if (p.kind === 'human') {
       const me = i === v.you;
       return `<div class="slot filled ${me ? 'mine' : ''}"><div class="slot-id">${top}<div class="slot-name"><span class="dot ${v.online[i] ? 'on' : ''}"></span><span class="nm">${esc(p.name)}</span></div></div>
         <div class="slot-actions">${me ? `<button class="btn small ghost" data-leave>Leave seat</button>` : seated && v.replaceable[i] ? replaceBtn(i) : ''}</div></div>`;
     }
-    return `<div class="slot filled"><div class="slot-id">${top}<div class="slot-name">🤖 <span class="nm">${esc(p.name)}</span></div>${p.playingFor ? `<div class="note">Playing for ${esc(p.playingFor)}</div>` : ''}</div><div class="slot-actions">
-      ${seated ? levelSeg(i, p.level) + (playing ? '' : `<button class="remove" data-open="${i}" title="Remove" aria-label="Remove ${esc(p.name)}">✕</button>`)
+    return `<div class="slot filled"><div class="slot-id">${top}<div class="slot-name"><span class="nm">${esc(p.name)}</span></div>${p.playingFor ? `<div class="note">Playing for ${esc(p.playingFor)}</div>` : ''}</div><div class="slot-actions">
+      ${seated ? levelSeg(i, p.level)
                : v.reclaim === i ? `<button class="btn small primary" data-reclaim>Take my seat back</button>`
-               : `<span class="lvl ${p.level}">${p.level}</span> <button class="btn small primary" data-sit="${i}">Take over</button>`}
+               : `<span class="lvl ${p.level}">${p.level}</span> <button class="btn small primary" data-sit="${i}">${playing ? 'Take over' : 'Sit here'}</button>`}
     </div></div>`;
   }).join('');
 
   $('settings-panel').classList.toggle('hidden', !seated);
   if (seated) $('settings-grid').innerHTML = settingsHtml() + (isHost() ? '' : `<p class="note">Only the host, ${esc(seatName(S.host))}, can change these.</p>`);
 
-  const full = v.seats.every(Boolean);
-  const open = v.seats.filter(p => !p).length;
+  $('seats-note').classList.toggle('hidden', playing);
   $('lobby-cta').innerHTML = !seated ? '' : playing
     ? `<button class="btn primary" data-goto-game>Back to the table</button>`
-    : `${open ? `<button class="btn" data-fill>Fill ${open} open seat${open > 1 ? 's' : ''} with computers</button>` : ''}
-       <button class="btn primary" data-start ${full ? '' : 'disabled'}>${full ? 'Deal · 開始' : 'Fill all four seats to start'}</button>`;
+    : isHost() ? `<button class="btn primary" data-start>Deal · 開始</button>`
+    : `<p class="wait">${v.online[v.host] ? `Waiting for <b>${esc(seatName(v.host))}</b> to start the game`
+      : 'The host is away. Replace them to pass the role on.'}</p>`;
 }
 
 function settingsHtml() {
@@ -1100,15 +1057,15 @@ function renderGame(poppedId = null) {
     ${h.streak ? `<span class="chip" title="Hands the dealer has kept the deal">Streak <b>${h.streak}</b></span>` : ''}`;
 
   const pending = h.claim ? h.claim.waitingOn : [];
-  const activeSeat = h.phase === 'discard' ? h.turn : null;
+  const activeSeat = h.phase === 'over' ? null : h.turn;
+  const robbed = pending.includes(me) && h.claim.kind === 'robKong' ? h.claim.id : null;
 
   // Opponent cards
   for (const rel of [1, 2, 3]) {
     const s = seatAt(rel), p = v.seats[s], el = $(`seat-${POS[rel]}`);
     el.dataset.seat = s;
     el.classList.toggle('turn', activeSeat === s);
-    el.classList.toggle('waiting', pending.includes(s));
-    const melds = h.melds[s].map(m => meldHtml(m)).join('') + flowersHtml(h.flowers[s]);
+    const melds = h.melds[s].map(m => meldHtml(m, '', robbed)).join('') + flowersHtml(h.flowers[s]);
     const backs = h.phase === 'over' ? '' : Array.from({ length: h.handCounts[s] }, () => backHtml()).join('');
     el.innerHTML = `<div class="seat-head">
         <div class="seat-line"><span class="wind ${h.dealer === s ? 'dealer' : ''}">${WIND_CH[h.seatWinds[s]]}</span>
@@ -1122,26 +1079,12 @@ function renderGame(poppedId = null) {
 
   // Ponds
   const lastId = h.lastDiscard ? h.lastDiscard.id : null;
+  const live = pending.includes(me) && robbed === null ? 'live' : '';
   for (let rel = 0; rel < 4; rel++) {
     const s = seatAt(rel);
     $(`pond-${POS[rel]}`).innerHTML = h.discards[s].map(id => tileHtml(id,
-      `${id === lastId ? 'last' : ''} ${id === poppedId ? 'pop' : ''}`)).join('');
+      `${id === lastId ? `last ${live}` : ''} ${id === poppedId ? 'pop' : ''}`)).join('');
   }
-
-  // Turn arrow: gold toward whoever is choosing a discard; muted toward the
-  // discarder while a claim is being decided.
-  const ti = $('turn-ind');
-  const pointAt = h.phase === 'discard' ? h.turn : h.phase === 'claim' ? h.claim.from : null;
-  ti.className = `turn-ind ${pointAt === null ? 'off' : ''} ${h.phase === 'discard' ? 'on' : ''} ${h.phase === 'discard' && h.turn === me ? 'mine' : ''}`;
-  if (pointAt !== null) ti.querySelector('svg').style.transform = `rotate(${[180, 90, 0, 270][relOf(pointAt)]}deg)`;
-
-  // Callout: every discard, shown large while there is time to claim it
-  const co = $('callout');
-  if (h.claim && pending.includes(me)) {
-    co.innerHTML = `<div class="who"><span class="nm">${esc(seatName(h.claim.from))}</span> ${h.claim.kind === 'robKong' ? 'adds to a kong' : 'discarded'}</div>
-      ${tileHtml(h.claim.id, 'big')}<div class="what">${typeName(typeOf(h.claim.id))}</div>`;
-    co.classList.remove('hidden');
-  } else co.classList.add('hidden');
 
   // Me
   const mine = v.seats[me];
@@ -1272,8 +1215,11 @@ function renderStatus() {
   } else if (h.phase === 'claim' && pending.includes(me)) {
     mine = true;
     const left = h.claim.deadline ? Math.max(0, h.claim.deadline - (Date.now() + clockOffset)) : 0;
-    html = `<span>${h.claim.kind === 'robKong' ? 'Win on it, or pass' : 'Claim it, or pass'}</span>` + (a.holding ? ''
-      : `<span class="timer"><i style="animation-duration:${left}ms; --from:${Math.min(1, left / (v.settings.claimSecs * 1000)).toFixed(3)}"></i></span>`);
+    const tile = `<b>${typeName(typeOf(h.claim.id))}</b>`, who = esc(seatName(h.claim.from)), rob = h.claim.kind === 'robKong';
+    html = `<span>${layout() === 'desk'
+      ? rob ? `${who} added ${tile} to a kong. Win on it, or pass.` : `${who} discarded ${tile}. Claim it, or pass.`
+      : rob ? `Kong of ${tile}` : `${tile} discarded`}</span>` + (a.holding ? ''
+      : `<span class="timer"><i style="--left:${left}ms; --from:${Math.min(1, left / (v.settings.claimSecs * 1000)).toFixed(3)}"></i></span>`);
   } else if (h.phase === 'claim') {
     html = 'Waiting for the other players…';
   }
@@ -1346,7 +1292,7 @@ function renderDetail(s) {
 function renderTableSheet() {
   const v = S;
   const bots = v.seats.map((p, i) => p && p.kind === 'bot'
-    ? `<div class="bot-row"><span class="who"><span class="wind">${WIND_CH[v.hand ? v.hand.seatWinds[i] : i]}</span>🤖 <span class="nm">${esc(p.name)}</span></span>${levelSeg(i, p.level)}</div>` : '').join('');
+    ? `<div class="bot-row"><span class="who"><span class="wind">${WIND_CH[v.hand ? v.hand.seatWinds[i] : i]}</span><span class="nm">${esc(p.name)}</span></span>${levelSeg(i, p.level)}</div>` : '').join('');
   const people = v.seats.map((p, i) => p && p.kind === 'human' && i !== v.you
     ? `<div class="bot-row"><span class="who"><span class="wind">${WIND_CH[v.hand ? v.hand.seatWinds[i] : i]}</span><span class="dot ${v.online[i] ? 'on' : ''}"></span><span class="nm">${esc(p.name)}</span></span>${v.replaceable[i] ? replaceBtn(i) : ''}</div>` : '').join('');
   $('table-sheet-body').innerHTML = `
@@ -1413,13 +1359,16 @@ function fit() {
   // then try every column layout and keep the one that allows the biggest tiles.
   const most = Math.max(...h.discards.map(d => d.length));
   const plan = Math.max(16, most + 2);
-  const padW = L === 'desk' ? 48 : 24, padH = L === 'desk' ? 40 : L === 'land' ? 12 : 20;
+  const fs = getComputedStyle(felt), px = k => parseFloat(fs[k]);
+  const padW = 2 * (px('paddingLeft') + px('columnGap')), padH = 2 * px('paddingTop') + px('rowGap');
+  const pg = innerWidth < 700 || L === 'land' ? 1 : 2; // between two tiles
+  root.setProperty('--pg', pg + 'px');
   let best = { pw: 0, sc: 3, mc: 8 };
   for (let sc = 2; sc <= 7; sc++) {
     for (let mc = Math.max(5, sc + 1); mc <= 16; mc++) {
-      const byW = (fw - padW) / (2 * sc + mc + 0.8);
+      const byW = (fw - padW - pg * (2 * (sc - 1) + mc - 1)) / (2 * sc + mc);
       const byH1 = (fh - padH) / (Math.ceil(plan / sc) * 1.36 * 1.14);
-      const byH2 = (fh - padH) / (2 * Math.ceil(plan / mc) * 1.36 * 1.14 + 1.6);
+      const byH2 = (fh - padH) / (2 * Math.ceil(plan / mc) * 1.36 * 1.14);
       const pw = Math.min(byW, byH1, byH2);
       if (pw > best.pw + 0.25) best = { pw, sc, mc };
     }
@@ -1499,8 +1448,12 @@ function bubble(seat, kind) {
   let x = r.left + r.width / 2, y = r.top + r.height / 2;
   const took = TAKES.includes(kind), stay = took ? 2600 : 1500;
   if (took && rel !== 0) { // just outside their card, clear of the tiles being laid down
-    const f = $('felt').getBoundingClientRect(), dx = b.offsetWidth / 2 + 6, dy = b.offsetHeight / 2 + 6;
-    if (r.bottom <= f.top + 8) y = r.bottom + dy; else x = r.right <= f.left + 8 ? r.right + dx : r.left - dx;
+    const f = $('felt').getBoundingClientRect(), dx = b.offsetWidth / 2 + 6, dy = b.offsetHeight / 2 + 2;
+    if (r.bottom <= f.top + 8) y = r.bottom + dy;
+    else {
+      if (layout() === 'land') x = r.right <= f.left + 8 ? r.right + dx : r.left - dx;
+      y = layout() === 'land' ? f.top + dy - 6 : r.top - dy; // clear of their next discard, at the end of the pile
+    }
     x = Math.max(dx, Math.min(innerWidth - dx, x));
   }
   b.style.cssText = `left:${x}px; top:${y}px; --stay:${stay}ms`;
@@ -1534,8 +1487,8 @@ function flyTile({ id, r: from }, seat) {
     { transform: at(0, 0, 1), easing: 'ease-out' },
     { transform: at(from.width * (1 - lift) / 2, from.height * (1 - lift) / 2, lift), offset: 0.25, easing: 'ease-in-out' },
     { transform: at(to.left - from.left, to.top - from.top, end) },
-  ], { duration: 1000, fill: 'forwards' });
-  setTimeout(() => { fly.remove(); spot.classList.remove('landing'); }, 1000);
+  ], { duration: 800, fill: 'forwards' });
+  setTimeout(() => { fly.remove(); spot.classList.remove('landing'); }, 800);
 }
 
 /* ════════════════ Events ════════════════ */
@@ -1570,7 +1523,7 @@ document.addEventListener('click', e => {
   }
   const fail = err => toast(err.message);
   const lv = t.closest('.seg[data-seat] button');
-  if (lv) return post('seat', { seat: Number(lv.parentElement.dataset.seat), kind: 'bot', level: lv.dataset.level }).catch(fail);
+  if (lv) return post('seat', { seat: Number(lv.parentElement.dataset.seat), level: lv.dataset.level }).catch(fail);
   const sp = t.closest('[data-speed] button');
   if (sp) return post('settings', { botSpeed: sp.dataset.sp }).catch(fail);
   const step = t.closest('.stepper button');
@@ -1579,10 +1532,7 @@ document.addEventListener('click', e => {
     return post('settings', { [key]: S.settings[key] + Number(step.dataset.d) }).catch(fail);
   }
   const q = sel => t.closest(sel);
-  if (q('[data-add-bot]')) return post('seat', { seat: Number(q('[data-add-bot]').dataset.addBot), kind: 'bot', level: 'normal' }).catch(fail);
-  if (q('[data-open]')) return post('seat', { seat: Number(q('[data-open]').dataset.open), kind: 'open' }).catch(fail);
   if (q('[data-sit]')) return join(Number(q('[data-sit]').dataset.sit));
-  if (q('[data-fill]')) return post('fill', { level: 'normal' }).catch(fail);
   if (q('[data-start]')) return post('start').catch(err => ($('lobby-err').textContent = err.message));
   if (q('[data-leave]')) return leave();
   if (q('[data-replace]')) return replaceSeat(Number(q('[data-replace]').dataset.replace));
@@ -1624,7 +1574,7 @@ const inviteUrl = () => `${location.origin}/r/${room}`;
 const copyInvite = () => copyLink(inviteUrl(), 'Invite link copied');
 
 async function leave() {
-  const msg = S.hand ? 'Leave your seat? A Normal computer player takes over your hand.' : 'Leave your seat?';
+  const msg = S.hand ? 'Leave your seat? A computer takes over your hand and score.' : 'Leave your seat? A computer takes your place.';
   if (!confirm(msg)) return;
   await post('leave').catch(err => toast(err.message));
 }
@@ -1716,7 +1666,7 @@ function tableGone() {
   if (store.get('mj-last-room', null) === room) store.set('mj-last-room', null);
   gone = true;
   history.replaceState(null, '', '/');
-  showHome("That table doesn't exist, or nobody has played there for a month. Check the link, or start a new one.");
+  showHome("That table doesn't exist, or nobody has played there for a day. Check the link, or start a new one.");
 }
 $('create').addEventListener('click', async () => {
   $('create').disabled = true;

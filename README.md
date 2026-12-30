@@ -1,6 +1,6 @@
 # Mahjong
 
-A Taiwanese 16-tile mahjong table for friends and family: up to four people in their browsers, with computer players filling the empty seats. Each table is private, with its own link. Pixel-art tiles, live updates, and it runs on Cloudflare Workers' free plan.
+A Taiwanese 16-tile mahjong table for friends and family: up to four people in their browsers, with computers playing the seats nobody has taken. Each table is private, with its own link. Pixel-art tiles, live updates, and it runs on Cloudflare Workers' free plan.
 
 ## Play
 
@@ -8,10 +8,11 @@ Open the site, press **New private table**, and send the link (`/r/k7m2qx`) to y
 
 - **Your seat is remembered by your browser.** Refresh or lose signal and you're back where you were. A name alone never gets someone your seat.
 - **Changing device?** ☰ → *Move my seat to another device* copies a personal link. Keep that one to yourself.
-- **The host sets the table settings:** scoring, the time to claim a discard, computer speed and computer difficulty. That's whoever is in seat 1. If no person is in seat 1, it's the next person round the table. Any player can add or remove computers, deal, or end the game.
+- **Computers play every seat nobody has taken.** Their names start with "(Bot)". Anyone who joins takes over from one, even in the middle of a hand, and when someone leaves their seat a computer takes over from them.
+- **The host starts games and sets the table settings:** scoring, the time to claim a discard, computer speed and computer difficulty. That's whoever is in seat 1. If no person is in seat 1, it's the next person round the table. Any player can deal the next hand, or end the game.
 - **Watch the discards.** As at a real table, nothing tells you when you can claim one or when your hand is ready. After every discard each person has a few seconds to press Chi, Pung, Kong or Hu, or Pass to move on sooner.
 - **Someone dropped out?** If they're gone, or hold everyone up for a minute, any player can hand their seat to a computer. It keeps their tiles and score, and they can take it back.
-- Tables are deleted after 30 days without a move.
+- Tables are deleted after a day without a move.
 
 ## Run it locally
 
