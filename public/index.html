@@ -7,10 +7,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Mahjong</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta property="og:title" content="Mahjong 麻將">
+<meta property="og:description" content="You're invited to a private Taiwanese 16-tile mahjong table.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Silkscreen:wght@400;700&display=swap">
-<link rel="preload" as="image" href="tiles/spritesheet@4x.png">
+<link rel="preload" as="image" href="/tiles/spritesheet@4x.png">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🀄</text></svg>">
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -73,9 +77,9 @@
     --w: var(--pw);
     width: var(--w);
     height: calc(var(--w) * 4 / 3);
-    background-image: url(tiles/spritesheet@2x.png);
-    background-image: -webkit-image-set(url(tiles/spritesheet@2x.png) 1x, url(tiles/spritesheet@4x.png) 2x);
-    background-image: image-set(url(tiles/spritesheet@2x.png) 1x, url(tiles/spritesheet@4x.png) 2x);
+    background-image: url(/tiles/spritesheet@2x.png);
+    background-image: -webkit-image-set(url(/tiles/spritesheet@2x.png) 1x, url(/tiles/spritesheet@4x.png) 2x);
+    background-image: image-set(url(/tiles/spritesheet@2x.png) 1x, url(/tiles/spritesheet@4x.png) 2x);
     background-repeat: no-repeat;
     background-size: calc(var(--w) * 9) auto;
     background-position: calc(var(--c, 7) * var(--w) * -1) calc(var(--r, 4) * var(--w) * -4 / 3);
@@ -186,6 +190,8 @@
   .lobby-foot { text-align: center; margin-top: 6px; }
   .lobby-foot a, .lobby-foot button { color: var(--muted); font-size: 0.82rem; text-decoration: underline; margin: 0 8px; }
   .note { font-size: 0.82rem; color: var(--muted); line-height: 1.45; }
+  .note a { color: var(--gold); }
+  .panel .note + .lobby-cta, .panel .name-row + .note { margin-top: 12px; }
   @media (max-width: 400px) { .slot .seg button { padding: 5px 5px; font-size: 0.7rem; } .slot { padding: 10px; } }
 
   /* ── Game shell ────────────────────────────────────────────────── */
@@ -395,6 +401,7 @@
     .dock > * { pointer-events: auto; }
     .status { background: rgba(5,22,16,0.92); border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; font-size: 0.74rem; }
     .status:empty { display: none; }
+    .status .btn { white-space: normal; width: 100%; padding: 4px 6px; font-size: 0.7rem; line-height: 1.2; }
     .actions { min-height: 0; flex-direction: column; gap: 5px; }
     .actions .btn { min-height: 38px; padding: 0 10px; width: 100%; box-shadow: 0 6px 16px rgba(0,0,0,0.45); }
   }
@@ -577,6 +584,26 @@
       <p>台灣十六張 · Taiwanese 16-tile · four seats</p>
     </div>
 
+    <!-- Home: no table chosen yet -->
+    <div id="home" class="hidden">
+      <div class="panel">
+        <h2>Start a table</h2>
+        <p class="note">You get a private link to send to your friends. Computers can fill any empty seats.</p>
+        <div class="lobby-cta"><button class="btn primary" id="create">New private table</button></div>
+        <div class="err" id="create-err"></div>
+      </div>
+      <div class="panel">
+        <h2>Join a table</h2>
+        <form class="name-row" id="code-form" autocomplete="off">
+          <input id="code" placeholder="Code or link" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go">
+          <button class="btn" type="submit">Open</button>
+        </form>
+        <div class="err" id="code-err"></div>
+        <p class="note hidden" id="last-table">Your last table: <a id="last-link"></a></p>
+      </div>
+    </div>
+
+    <div id="table-lobby" class="hidden">
     <div class="panel" id="join-panel">
       <h2>Your name</h2>
       <form class="name-row" id="join-form" autocomplete="off">
@@ -591,6 +618,15 @@
       <div class="seat-grid" id="seat-grid"></div>
     </div>
 
+    <div class="panel" id="invite-panel">
+      <h2>Invite friends</h2>
+      <div class="name-row">
+        <input id="invite-link" readonly aria-label="Invite link">
+        <button class="btn primary" id="invite-copy">Copy link</button>
+      </div>
+      <p class="note">Anyone with this link can sit down, so only send it to people you want to play with.</p>
+    </div>
+
     <div class="panel" id="settings-panel">
       <h2>Table settings</h2>
       <div class="settings-grid" id="settings-grid"></div>
@@ -598,10 +634,11 @@
 
     <div class="lobby-cta" id="lobby-cta"></div>
     <div class="err" id="lobby-err" style="text-align:center"></div>
+    </div>
     <div class="lobby-foot">
       <button id="lobby-rules">How to play</button>
-      <button id="lobby-reset">Reset table</button>
-      <a href="/">Home</a>
+      <button id="lobby-reset" class="hidden">Reset table</button>
+      <a href="/" id="lobby-home">Home</a>
     </div>
   </div>
 </section>
@@ -643,7 +680,9 @@
 </section>
 
 <div class="menu hidden" id="menu">
-  <button id="m-table">Table, computers &amp; scoring</button>
+  <button id="m-table">Table, players &amp; scoring</button>
+  <button id="m-invite">Copy invite link</button>
+  <button id="m-move">Move my seat to another device</button>
   <button id="m-rules">How to play &amp; tai</button>
   <button id="m-result" class="hidden">Show last result</button>
   <button id="m-hints">Ready-hand hints <span class="state" id="m-hints-state"></span></button>
@@ -699,6 +738,8 @@
       <tr><td>Full flush 清一色 · Big three dragons 大三元 · Small four winds 小四喜 · Five concealed pungs 五暗刻 · All eight flowers 八仙過海</td><td>8</td></tr>
       <tr><td>All honors 字一色 · Big four winds 大四喜 · Heavenly 天胡 · Earthly 地胡</td><td>16</td></tr>
     </table>
+    <h3>If someone drops out</h3>
+    <p>Refreshing or losing signal keeps your seat: open the table again in the same browser and carry on. If someone is gone, or holds everyone up for a minute, any other player can hand their seat to a computer, which keeps their tiles and score. When they come back they can take the seat over again.</p>
     <h3>Computer players</h3>
     <p><b>Easy</b> plays loosely and makes mistakes. <b>Normal</b> builds its hand efficiently. <b>Hard</b> looks ahead, tracks every tile it has seen, and plays defensively when someone looks close to winning.</p>
     <div class="sheet-actions"><button class="btn primary" data-close="rules">Got it</button></div>
@@ -786,24 +827,79 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } },
   set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
 };
-let token = store.get('mj-token', null);
+// The table's code comes from the address: /r/<code>. No code means the home screen.
+const CODE = /^[2-9a-hjkmnp-z]{6}$/;
+const room = (location.pathname.match(/^\/r\/([^/]+)\/?$/) || [])[1]?.toLowerCase() || null;
+// The token is what proves which seat is yours, so it is kept per table and only
+// ever leaves this browser in a "move my seat" link (/r/<code>#seat=<token>).
+const tokenKey = `mj-token:${room}`;
+const moved = (location.hash.match(/^#seat=([\w-]{36})$/) || [])[1];
+if (room && moved) store.set(tokenKey, moved);
+if (location.hash) history.replaceState(null, '', location.pathname);
+let token = room ? moved || store.get(tokenKey, null) : null;
 let hintsOn = store.get('mj-hints', '1') === '1';
-let S = null, selected = null, es = null, clockOffset = 0, choosing = null;
+let S = null, selected = null, clockOffset = 0, choosing = null;
 let lastSeq = null, lastHandNum = null, lastDiscardId = null, resultDismissed = false, wasMyMove = false;
 
+// One WebSocket carries everything: our requests, their replies, and the
+// server's view of the table after every change (see src/room.js).
+let ws = null, retries = 0, retryTimer = 0, probeTimer = 0, nextId = 1;
+const waiting = new Map(); // request id → { resolve, reject }
+let gone = false;          // the table doesn't exist: stop trying
+
 function connect() {
-  if (es) es.close();
-  es = new EventSource('/mahjong/api/events' + (token ? `?token=${encodeURIComponent(token)}` : ''));
-  es.onmessage = e => { $('conn').classList.add('hidden'); onState(JSON.parse(e.data)); };
-  es.onerror = () => $('conn').classList.remove('hidden');
+  clearTimeout(retryTimer);
+  const sock = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/rooms/${room}/ws`);
+  sock.onopen = () => post('hello', { token }).catch(() => {});
+  sock.onmessage = e => {
+    if (sock !== ws) return;
+    clearTimeout(probeTimer); probeTimer = 0;
+    if (e.data === 'pong') return;
+    const m = JSON.parse(e.data);
+    if (m.view) { retries = 0; $('conn').classList.add('hidden'); return onState(m.view); }
+    const req = waiting.get(m.re);
+    waiting.delete(m.re);
+    if (req) m.error ? req.reject(new Error(m.error)) : req.resolve(m.data);
+  };
+  sock.onclose = e => {
+    if (sock !== ws) return;
+    if (e.code === 4404) { ws = null; return tableGone(); }
+    disconnect();
+    retryTimer = setTimeout(connect, Math.min(15000, 1000 * 2 ** retries++));
+  };
 }
-async function post(path, body = {}) {
-  const res = await fetch('/mahjong/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, ...body }) });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Something went wrong');
-  return data;
+function disconnect() {
+  const old = ws;
+  ws = null;
+  clearTimeout(probeTimer); probeTimer = 0;
+  $('conn').classList.remove('hidden');
+  for (const req of waiting.values()) req.reject(new Error('Connection lost. Try again in a moment.'));
+  waiting.clear();
+  if (old) old.close();
 }
-const act = (type, extra = {}) => post('action', { type, ...extra }).catch(err => toast(err.message));
+// Phones drop sockets without telling the page, so check that the server still answers.
+function probe() {
+  if (!room || gone) return;
+  if (!ws) return connect();
+  if (ws.readyState !== WebSocket.OPEN || probeTimer) return;
+  ws.send('ping');
+  probeTimer = setTimeout(() => { disconnect(); connect(); }, 5000);
+}
+setInterval(() => { if (ws) probe(); }, 25000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) probe(); });
+addEventListener('online', probe);
+
+function post(path, body = {}) {
+  return new Promise((resolve, reject) => {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return reject(new Error('Reconnecting. Try again in a moment.'));
+    const id = nextId++;
+    waiting.set(id, { resolve, reject });
+    ws.send(JSON.stringify({ id, path, body }));
+  });
+}
+const act = (type, extra = {}) => post('action', { type, ...extra }).catch(err => {
+  if (type !== 'nextHand') toast(err.message); // someone else dealt the next hand first
+});
 
 function toast(msg) {
   const el = $('toast');
@@ -818,7 +914,8 @@ const scCls = n => (n > 0 ? 'pos' : n < 0 ? 'neg' : '');
 const sortIds = ids => ids.slice().sort((a, b) => typeOf(a) - typeOf(b) || a - b);
 
 function onState(v) {
-  if (token && v.you === null) { token = null; store.set('mj-token', null); connect(); }
+  if (token && v.you === null && v.reclaim === null) { token = null; store.set(tokenKey, null); } // that seat is gone for good
+  if (v.you !== null) store.set('mj-last-room', room);
   const first = S === null;
   S = v;
   if (v.serverNow) clockOffset = v.serverNow - Date.now();
@@ -860,11 +957,14 @@ function render(poppedId = null) {
   const v = S;
   const inGame = v.you !== null && !!v.hand;
   $('lobby').classList.toggle('hidden', inGame);
+  $('table-lobby').classList.remove('hidden');
   $('game').classList.toggle('hidden', !inGame);
   if (!inGame) { renderLobby(); ['result', 'detail', 'table-sheet'].forEach(id => $(id).classList.add('hidden')); return; }
   renderGame(poppedId);
   if (!$('table-sheet').classList.contains('hidden')) renderTableSheet();
 }
+
+const replaceBtn = s => `<button class="btn small" data-replace="${s}">Replace with computer</button>`;
 
 /* ── Lobby ── */
 function levelSeg(seat, level) {
@@ -875,6 +975,8 @@ function levelSeg(seat, level) {
 function renderLobby() {
   const v = S, seated = v.you !== null, playing = !!v.hand;
   $('join-panel').classList.toggle('hidden', seated);
+  $('invite-panel').classList.toggle('hidden', !seated);
+  $('lobby-reset').classList.toggle('hidden', !seated);
   $('seats-title').textContent = playing ? 'Game in progress: take over a computer player to join' : 'Seats';
   $('seat-grid').innerHTML = v.seats.map((p, i) => {
     const wind = playing ? WIND_CH[v.hand.seatWinds[i]] : WIND_CH[i];
@@ -887,10 +989,11 @@ function renderLobby() {
     if (p.kind === 'human') {
       const me = i === v.you;
       return `<div class="slot filled ${me ? 'me' : ''}">${top}<div class="slot-name"><span class="dot ${v.online[i] ? 'on' : ''}"></span>${esc(p.name)}${me ? ' <span class="lvl">you</span>' : ''}</div>
-        <div class="slot-actions">${me ? `<button class="btn small ghost" data-leave>Leave seat</button>` : ''}</div></div>`;
+        <div class="slot-actions">${me ? `<button class="btn small ghost" data-leave>Leave seat</button>` : seated && v.replaceable[i] ? replaceBtn(i) : ''}</div></div>`;
     }
-    return `<div class="slot filled">${top}<div class="slot-name">🤖 ${esc(p.name)}</div><div class="slot-actions">
+    return `<div class="slot filled">${top}<div class="slot-name">🤖 ${esc(p.name)}</div>${p.playingFor ? `<div class="note">Playing for ${esc(p.playingFor)}</div>` : ''}<div class="slot-actions">
       ${seated ? levelSeg(i, p.level) + (playing ? '' : ` <button class="btn small ghost" data-open="${i}" title="Remove">✕</button>`)
+               : v.reclaim === i ? `<button class="btn small primary" data-reclaim>Take my seat back</button>`
                : `<span class="lvl ${p.level}">${p.level}</span> <button class="btn small primary" data-sit="${i}">Take over</button>`}
     </div></div>`;
   }).join('');
@@ -1075,6 +1178,8 @@ function barPress(key) {
   toast(a.pass ? `Nothing to claim: no ${name} on that tile` : 'Nothing to claim right now');
 }
 
+const stuckOn = s => `<span><b>${esc(seatName(s))}</b> ${S.online[s] ? 'is taking a while.' : 'is away.'}</span> ${replaceBtn(s)}`;
+
 function renderStatus() {
   const v = S, h = v.hand, me = v.you, a = v.actions;
   const pending = h.claim ? h.claim.waitingOn : [];
@@ -1091,7 +1196,7 @@ function renderStatus() {
     } else if (a.tsumo) html = '<b style="color:#ffb3a8">Your hand is complete. Declare the win!</b>';
     else html = dw && Object.keys(dw).length ? 'Your turn. Gold dots mark discards that leave you ready.' : 'Your turn. Choose a tile to discard.';
   } else if (h.phase === 'discard') {
-    html = `${esc(seatName(h.turn))} is choosing…`;
+    html = v.replaceable[h.turn] ? stuckOn(h.turn) : `${esc(seatName(h.turn))} is choosing…`;
   } else if (h.phase === 'claim' && pending.includes(me) && a.practiceClaim && !a.holding) {
     mine = true;
     const left = h.claim.deadline ? Math.max(0, h.claim.deadline - (Date.now() + clockOffset)) : 0;
@@ -1105,7 +1210,8 @@ function renderStatus() {
     mine = true;
     html = h.claim.kind === 'robKong' ? 'Rob the kong to win, or pass' : 'Claim it, or pass';
   } else if (h.phase === 'claim') {
-    html = `Waiting on ${pending.map(s => esc(seatName(s))).join(', ')}…`;
+    // Which players could use the tile is a secret, so only name one who can be replaced.
+    html = [0, 1, 2, 3].filter(s => v.replaceable[s]).map(stuckOn).join('') || 'Waiting for the other players…';
   }
   const el = $('status');
   el.className = `status ${mine ? 'mine' : ''}`;
@@ -1198,9 +1304,12 @@ function renderTableSheet() {
   const v = S;
   const bots = v.seats.map((p, i) => p && p.kind === 'bot'
     ? `<div class="bot-row"><span class="who"><span class="wind">${WIND_CH[v.hand ? v.hand.seatWinds[i] : i]}</span>🤖 ${esc(p.name)}</span>${levelSeg(i, p.level)}</div>` : '').join('');
+  const people = v.seats.map((p, i) => p && p.kind === 'human' && i !== v.you
+    ? `<div class="bot-row"><span class="who"><span class="wind">${WIND_CH[v.hand ? v.hand.seatWinds[i] : i]}</span><span class="dot ${v.online[i] ? 'on' : ''}"></span>${esc(p.name)}</span>${v.replaceable[i] ? replaceBtn(i) : ''}</div>` : '').join('');
   $('table-sheet-body').innerHTML = `
     <h2>Table settings</h2>
     <p class="lede">Changes apply right away, even mid-hand.</p>
+    ${people ? `<h3>Friends</h3><div class="bot-rows">${people}</div>` : ''}
     <h3>Computer players</h3>
     <div class="bot-rows">${bots || '<span class="note">No computer players at this table.</span>'}</div>
     <h3>Scoring &amp; pace</h3>
@@ -1403,6 +1512,8 @@ document.addEventListener('click', e => {
   if (q('[data-fill]')) return post('fill', { level: 'normal' }).catch(fail);
   if (q('[data-start]')) return post('start').catch(err => ($('lobby-err').textContent = err.message));
   if (q('[data-leave]')) return leave();
+  if (q('[data-replace]')) return replaceSeat(Number(q('[data-replace]').dataset.replace));
+  if (q('[data-reclaim]')) return post('reclaim').catch(fail);
   if (q('[data-goto-game]')) return render();
   if (q('[data-dismiss-result]')) { resultDismissed = true; return renderGame(); }
   const seatCard = q('.seat[data-seat]');
@@ -1419,11 +1530,23 @@ async function join(seat) {
   if (!name) { $('join-err').textContent = 'Type your name first'; $('name').focus(); return; }
   try {
     const r = await post('join', { name, seat });
-    token = r.token; store.set('mj-token', token); store.set('mj-name', name);
-    connect();
+    token = r.token; store.set(tokenKey, token); store.set('mj-name', name);
   } catch (err) { $('join-err').textContent = err.message; }
 }
 $('join-form').addEventListener('submit', e => { e.preventDefault(); join(null); });
+
+function replaceSeat(s) {
+  const name = seatName(s);
+  if (!confirm(`Let a computer play for ${name}? It keeps their tiles and score, and ${name} can take the seat back later.`)) return;
+  post('replace', { seat: s }).catch(err => toast(err.message));
+}
+
+async function copyLink(url, message) {
+  try { await navigator.clipboard.writeText(url); toast(message); }
+  catch { prompt('Copy this link:', url); } // clipboard blocked, or not on https
+}
+const inviteUrl = () => `${location.origin}/r/${room}`;
+const copyInvite = () => copyLink(inviteUrl(), 'Invite link copied');
 
 async function leave() {
   const msg = S.hand ? 'Leave your seat? A Normal computer player takes over your hand.' : 'Leave your seat?';
@@ -1449,6 +1572,10 @@ $('m-rules').addEventListener('click', () => { $('menu').classList.add('hidden')
 $('lobby-rules').addEventListener('click', () => $('rules').classList.remove('hidden'));
 $('m-table').addEventListener('click', () => { $('menu').classList.add('hidden'); renderTableSheet(); $('table-sheet').classList.remove('hidden'); });
 $('m-result').addEventListener('click', () => { $('menu').classList.add('hidden'); resultDismissed = false; renderGame(); });
+$('m-invite').addEventListener('click', () => { $('menu').classList.add('hidden'); copyInvite(); });
+$('m-move').addEventListener('click', () => { $('menu').classList.add('hidden'); copyLink(`${inviteUrl()}#seat=${token}`, "Copied. Open it on your other device. Don't share it: it controls your seat."); });
+$('invite-copy').addEventListener('click', copyInvite);
+$('invite-link').addEventListener('focus', e => e.target.select());
 $('m-lobby').addEventListener('click', () => { $('menu').classList.add('hidden'); if (confirm('End this game for everyone and return to the lobby?')) post('lobby').catch(err => toast(err.message)); });
 $('m-leave').addEventListener('click', () => { $('menu').classList.add('hidden'); leave(); });
 async function resetTable() {
@@ -1504,7 +1631,45 @@ addEventListener('keydown', e => {
 $('lobby-tiles').innerHTML = [31, 27, 4, 34].map(t => tileHtml(t, 'big', true)).join('');
 $('name').value = store.get('mj-name', '');
 syncMenu();
-connect();
+addEventListener('hashchange', () => { if (/^#seat=/.test(location.hash)) location.reload(); }); // a "move my seat" link opened in this tab
+
+function showHome(message = '') {
+  const last = store.get('mj-last-room', null);
+  $('last-table').classList.toggle('hidden', !last);
+  if (last) { $('last-link').href = `/r/${last}`; $('last-link').textContent = last; }
+  $('create-err').textContent = message;
+  for (const id of ['game', 'table-lobby', 'lobby-home', 'lobby-reset', 'conn', 'menu', 'result', 'detail', 'table-sheet']) $(id).classList.add('hidden');
+  $('lobby').classList.remove('hidden');
+  $('home').classList.remove('hidden');
+}
+function tableGone() {
+  store.set(tokenKey, null);
+  if (store.get('mj-last-room', null) === room) store.set('mj-last-room', null);
+  gone = true;
+  history.replaceState(null, '', '/');
+  showHome("That table doesn't exist, or nobody has played there for a month. Check the link, or start a new one.");
+}
+$('create').addEventListener('click', async () => {
+  $('create').disabled = true;
+  $('create-err').textContent = '';
+  try {
+    const res = await fetch('/api/rooms', { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    location.assign(`/r/${data.code}`);
+  } catch (err) { $('create-err').textContent = err.message || 'Could not create a table. Try again.'; }
+  $('create').disabled = false;
+});
+$('code-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const code = $('code').value.trim().toLowerCase().replace(/[#?].*$/, '').replace(/\/$/, '').split('/').pop();
+  if (!CODE.test(code)) { $('code-err').textContent = 'Table codes are 6 letters and numbers, like k7m2qx'; return; }
+  location.assign(`/r/${code}`);
+});
+
+if (room && CODE.test(room)) { $('invite-link').value = inviteUrl(); connect(); }
+else if (room) tableGone();
+else showHome();
 </script>
 </body>
 </html>

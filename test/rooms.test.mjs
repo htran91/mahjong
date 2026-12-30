@@ -1,0 +1,157 @@
+import { describe, test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { Server } from './harness.mjs';
+
+const server = new Server(8801);
+const newRoom = () => server.newRoom();
+const open = (code, token) => server.open(code, token);
+
+// Every test uses its own table, so they can all run at once.
+describe('rooms', { concurrency: true }, () => {
+  before(() => server.start());
+  after(async () => { await server.stop(); server.cleanUp(); });
+
+  test('the page is served at / and at room links, and the server code is not', async () => {
+    for (const p of ['/', '/r/k7m2qx']) {
+      const res = await fetch(`http://${server.host}${p}`);
+      assert.equal(res.status, 200, p);
+      assert.match(await res.text(), /<title>Mahjong/);
+    }
+    assert.equal((await fetch(`http://${server.host}/tiles/spritesheet@2x.png`)).headers.get('content-type'), 'image/png');
+    assert.doesNotMatch(await (await fetch(`http://${server.host}/lib/engine.js`)).text(), /DEAD_WALL/);
+    assert.equal((await fetch(`http://${server.host}/api/nope`)).status, 404);
+  });
+
+  test('a code nobody created is refused', async () => {
+    const ws = new WebSocket(`ws://${server.host}/api/rooms/zzzzzz/ws`);
+    const { code } = await new Promise(r => { ws.onclose = r; });
+    assert.equal(code, 4404);
+  });
+
+  test('tables are separate from each other', async () => {
+    const a = await open(await newRoom()), b = await open(await newRoom());
+    await a.join('Alice');
+    await b.join('Alice');
+    await a.post('reset');
+    await a.until(v => v.seats.every(s => !s));
+    assert.equal(b.view.seats[0].name, 'Alice');
+    await a.close(); await b.close();
+  });
+
+  test('a name does not get you someone else\'s seat, but their own token does', async () => {
+    const code = await newRoom();
+    const alice = await open(code);
+    await alice.join('Alice');
+
+    const thief = await open(code);
+    await assert.rejects(thief.join(' alice '), /already at this table/);
+    assert.equal(thief.view.you, null);
+    assert.ok(!JSON.stringify(thief.view).includes(alice.token));
+
+    await alice.close();
+    await assert.rejects(thief.join('ALICE'), /already at this table/); // nor while she is away
+    const back = await open(code, alice.token);
+    assert.equal(back.view.you, 0);
+    await back.close(); await thief.close();
+  });
+
+  test('only seated players can change the table', async () => {
+    const code = await newRoom();
+    const alice = await open(code), guest = await open(code);
+    await alice.join('Alice');
+    for (const path of ['reset', 'lobby', 'start', 'fill', 'settings', 'seat', 'replace', 'action']) {
+      await assert.rejects(guest.post(path, { seat: 0 }), /not seated/, path);
+    }
+    for (const seat of [1.5, -1, 4, '2', {}]) await assert.rejects(guest.join('Zed', seat), /Bad seat/);
+    assert.equal(alice.view.seats[0].name, 'Alice');
+    await alice.close(); await guest.close();
+  });
+
+  test('someone who drops out can be replaced, and gets the same hand back', async () => {
+    const code = await newRoom();
+    const alice = await open(code), bob = await open(code);
+    await alice.join('Alice', 0);
+    await bob.join('Bob', 1);
+    await alice.post('fill', { level: 'easy' });
+    await alice.post('start');
+    await bob.until(v => v.hand);
+    await alice.until(v => v.online[1] && !v.replaceable[1]);
+    await assert.rejects(alice.post('replace', { seat: 1 }), /still playing/);
+    assert.equal(alice.view.hand.revealed, null);
+
+    await bob.close();
+    await alice.until(v => !v.online[1] && v.replaceable[1]);
+    await alice.post('replace', { seat: 1 });
+    await alice.until(v => v.seats[1].kind === 'bot' && v.seats[1].playingFor === 'Bob');
+
+    const bob2 = await open(code, bob.token);
+    assert.equal(bob2.view.you, null);
+    assert.equal(bob2.view.reclaim, 1);
+    const stranger = await open(code);
+    assert.equal(stranger.view.reclaim, null);
+    await assert.rejects(stranger.post('reclaim'), /taken/);
+    await assert.rejects(bob2.join('Bob', 0), /That seat is taken/);
+    await bob2.post('reclaim');
+    await bob2.until(v => v.you === 1 && v.seats[1].name === 'Bob');
+    assert.equal(bob2.view.hand.myTiles.length, bob2.view.hand.handCounts[1]);
+    for (const c of [alice, bob2, stranger]) await c.close();
+  });
+
+  test('typing your name on a new device finds the seat being held for you', async () => {
+    const code = await newRoom();
+    const alice = await open(code), bob = await open(code);
+    await alice.join('Alice', 0);
+    await bob.join('Bob', 2);
+    await alice.post('fill');
+    await alice.post('start');
+    await alice.until(v => v.hand);
+    await bob.close();
+    await alice.until(v => v.replaceable[2]);
+    await alice.post('replace', { seat: 2 });
+    const guest = await open(code), newPhone = await open(code);
+    assert.equal((await guest.join('Carol')).seat, 1); // not the seat held for Bob
+    assert.equal((await newPhone.join('bob')).seat, 2);
+    const oldPhone = await open(code, bob.token);
+    assert.deepEqual([oldPhone.view.you, oldPhone.view.reclaim], [null, null]); // the old token is dead
+    for (const c of [alice, guest, newPhone, oldPhone]) await c.close();
+  });
+
+  test('someone who stops playing can be replaced after a while, but not before', async () => {
+    const code = await newRoom();
+    const alice = await open(code), bob = await open(code);
+    await alice.join('Alice', 0); // East, so the first turn is hers
+    await bob.join('Bob', 1);
+    await bob.post('fill');
+    await bob.post('start');
+    await bob.until(v => v.hand);
+    await assert.rejects(bob.post('replace', { seat: 0 }), /still playing/);
+    await bob.until(v => v.online[0] && v.replaceable[0], 5000); // pushed by the server's own timer
+    await bob.post('replace', { seat: 0 });
+    await bob.until(v => v.hand.discards[0].length > 0 || v.hand.melds[0].length > 0 || v.hand.phase === 'over'); // the game moves again
+    await alice.until(v => v.you === null && v.reclaim === 0);
+    await alice.close(); await bob.close();
+  });
+
+  // Two tables at once: each plays a hand to the end and deals the next one.
+  for (const level of ['normal', 'hard']) {
+    test(`a person and three ${level} computers can play a full hand`, async () => {
+      const alice = await open(await newRoom());
+      await alice.join('Alice', 0);
+      await alice.post('fill', { level });
+      await alice.post('settings', { botSpeed: 'fast' });
+      await alice.post('start');
+      await alice.until(v => v.hand);
+      let view;
+      while ((view = await alice.until(v => v.hand.phase === 'over' || v.actions.discard || v.actions.pass)).hand.phase !== 'over') {
+        const a = view.actions;
+        await alice.post('action', a.tsumo ? { type: 'tsumo' } : a.ron ? { type: 'ron' } : a.pass ? { type: 'pass' }
+          : { type: 'discard', tile: view.hand.myTiles.at(-1) });
+        await alice.until(v => v !== view);
+      }
+      assert.equal(view.seats.reduce((n, s) => n + s.score, 0), 0);
+      await alice.post('action', { type: 'nextHand' });
+      await alice.until(v => v.hand.number === 2 && v.hand.phase !== 'over');
+      await alice.close();
+    });
+  }
+});

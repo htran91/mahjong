@@ -1,20 +1,37 @@
 # Mahjong
 
-A Taiwanese 16-tile mahjong table for the family: up to four people in their browsers, with computer players filling the empty seats. Pixel-art tiles, live updates over Server-Sent Events, and no dependencies beyond Node.
+A Taiwanese 16-tile mahjong table for friends and family: up to four people in their browsers, with computer players filling the empty seats. Each table is private, with its own link. Pixel-art tiles, live updates, and it runs on Cloudflare Workers' free plan.
 
-## Run it
+## Play
+
+Open the site, press **New private table**, and send the link (`/r/k7m2qx`) to your friends. Anyone with the link can sit down.
+
+- **Your seat is remembered by your browser.** Refresh or lose signal and you're back where you were. A name alone never gets someone your seat.
+- **Changing device?** ☰ → *Move my seat to another device* copies a personal link. Keep that one to yourself.
+- **Someone dropped out?** If they're gone, or hold everyone up for a minute, any player can hand their seat to a computer. It keeps their tiles and score, and they can take it back.
+- Tables are deleted after 30 days without a move.
+
+## Run it locally
+
+Needs Node 22.19 or newer.
 
 ```sh
-node serve.js            # PORT=8080 node serve.js to change the port
+npm install
+npm run dev      # http://localhost:8787
+npm test         # whole games between bots, plus the real Worker with several players
 ```
 
-Open http://localhost:3000/mahjong/ on each device, type a name and join. Empty seats can be filled with Easy, Normal or Hard computer players.
+## Deploy
+
+Pushing to `main` deploys, once the repo is connected in the Cloudflare dashboard (**Workers & Pages → Create application → GitHub**). The Worker's name there must match `name` in `wrangler.jsonc`. There is no build command; the deploy command is `npx wrangler deploy`. To deploy by hand instead, run `npm run deploy`.
+
+Saved tables survive deploys. If you change the shape of the table object in `lib/engine.js`, tables already in progress still have the old shape.
 
 ## What's here
 
-- `index.html`: the whole front end (vanilla JS). Three layouts: phone portrait, phone landscape and desktop. Desktop has keyboard shortcuts: ←/→ pick a tile, Enter discards, C/P/K/H to chi/pung/kong/hu, Tab to pass, 1–5 to pick between options.
+- `public/`: everything served to browsers. `index.html` is the whole front end (vanilla JS), with phone portrait, phone landscape and desktop layouts. Desktop has keyboard shortcuts: ←/→ pick a tile, Enter discards, C/P/K/H to chi/pung/kong/hu, Tab to pass, 1–5 to pick between options. `tiles/` holds the sprite sheets (9×5 grid of 48×64 cells, at 2× and 4×).
+- `src/worker.js`: creates tables and connects browsers to them.
+- `src/room.js`: one table, as a Durable Object. Seats, rejoining, bot timing, saving, and the WebSocket messages.
 - `lib/engine.js`: the rules. 16-tile hands, flowers, a 16-tile dead wall, chow only from the left, win > pung/kong > chow, tai scoring, dealer and streak payments, and per-seat views so nobody sees another player's hand.
 - `lib/bots.js`: computer players built on memoized shanten. Hard adds two-step look-ahead, unseen-tile counting and defense.
-- `lib/routes.js`: the HTTP API, SSE live updates and bot timing. The table is saved to `data/table.json`, which is not committed and must never be served: it holds every hand.
-- `tiles/`: the pixel-art sprite sheets (9×5 grid of 48×64 cells, at 2× and 4×).
-- `serve.js`: a small standalone server. To mount the app inside another Node server instead, route `/mahjong/api/*` to the handler returned by `require('./lib/routes')(dataDir)`, serve `index.html` and `tiles/`, and block `lib/` and `data/`.
+- `wrangler.jsonc`: Cloudflare configuration.

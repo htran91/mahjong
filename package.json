@@ -1,0 +1,17 @@
+{
+  "name": "mahjong",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Taiwanese 16-tile mahjong with private tables, on Cloudflare Workers",
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "node --test \"test/*.test.mjs\"",
+    "deploy": "wrangler deploy"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}
