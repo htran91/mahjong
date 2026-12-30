@@ -15,10 +15,12 @@ import { DurableObject } from 'cloudflare:workers';
 import E from '../lib/engine.js';
 import B from '../lib/bots.js';
 
+// How long computers wait, in ms: before a turn, before answering a discard, and
+// after anyone claims a tile, so that people can see who took what.
 const SPEEDS = {
-  slow:   { turn: 1700, claim: 900 },
-  normal: { turn: 950,  claim: 500 },
-  fast:   { turn: 420,  claim: 220 },
+  slow:   { turn: 1700, claim: 900, called: 3000 },
+  normal: { turn: 950,  claim: 500, called: 2200 },
+  fast:   { turn: 420,  claim: 220, called: 1500 },
 };
 const LEVELS = ['easy', 'normal', 'hard'];
 
@@ -32,13 +34,18 @@ export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.stallMs = (Number(env.STALL_SECONDS) || 60) * 1000;
-    this.botTimer = this.practiceTimer = this.stallTimer = null;
+    this.botTimer = this.claimTimer = this.stallTimer = null;
     // After a human discards or passes, bots skip their thinking pause until the
     // next bot turn has been played, so the game moves on right away.
     this.rush = false;
+    this.calledAt = 0; // when someone last took a tile or declared a kong
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     this.table = ctx.storage.kv.get('table') ?? null;
-    if (this.table) this.schedule(); // pick a game in progress back up
+    if (this.table) {
+      const st = this.table.settings;
+      st.claimSecs ??= st.practiceSecs ?? 4; // tables saved under the old name
+      this.schedule(); // pick a game in progress back up
+    }
   }
 
   // ── Lifecycle ─────────────────────────────────────────────────────────────
@@ -174,7 +181,7 @@ export class Room extends DurableObject {
   // A computer player. `person` is the human it stands in for, who can take the seat back.
   bot(seat, level, person = null) {
     const bot = { kind: 'bot', name: E.BOT_NAMES[seat], level: LEVELS.includes(level) ? level : 'normal', score: person ? person.score : 0 };
-    if (person) bot.was = { name: person.name, token: person.token, practice: !!person.practice };
+    if (person) bot.was = { name: person.name, token: person.token };
     return bot;
   }
 
@@ -243,14 +250,10 @@ export class Room extends DurableObject {
         const st = t.settings;
         if (body.base !== undefined) st.base = clampInt(body.base, 0, 1000, 0);
         if (body.taiValue !== undefined) st.taiValue = clampInt(body.taiValue, 1, 1000, 1);
-        if (body.practiceSecs !== undefined) st.practiceSecs = clampInt(body.practiceSecs, 2, 10, 4);
+        if (body.claimSecs !== undefined) st.claimSecs = clampInt(body.claimSecs, 2, 10, 4);
         if (Object.hasOwn(SPEEDS, body.botSpeed)) st.botSpeed = body.botSpeed;
         return;
       }
-      // { practice }: claim prompts off/on for this seat
-      case 'prefs':
-        t.seats[me].practice = !!body.practice;
-        return;
 
       // New match: scores to 0, East deals.
       case 'start':
@@ -316,27 +319,29 @@ export class Room extends DurableObject {
     const seat = this.reclaimable(token);
     if (seat === null) throw new Error('Someone else has taken that seat');
     const { was, score } = this.table.seats[seat];
-    this.table.seats[seat] = { kind: 'human', name: was.name, token: was.token, practice: was.practice, score };
+    this.table.seats[seat] = { kind: 'human', name: was.name, token: was.token, score };
     this.table.waitSince = Date.now();
     this.note(seat, `${was.name} is back`);
     return { seat };
   }
 
   act(seat, body) {
+    const { hand: h } = this.table, seq = h?.seq;
     E.act(this.table, seat, body);
     this.table.waitSince = Date.now();
+    if (h?.log.some(e => e.n > seq && ['pung', 'chow', 'kong'].includes(e.kind))) this.calledAt = Date.now();
   }
 
   // ── Timers ────────────────────────────────────────────────────────────────
   // Safe to call at any time: each one is worked out afresh from the table.
 
   schedule() {
-    clearTimeout(this.practiceTimer);
+    clearTimeout(this.claimTimer);
     clearTimeout(this.botTimer);
     clearTimeout(this.stallTimer);
     const h = this.table?.hand;
     if (!h || h.phase === 'over') return;
-    this.schedulePractice(h);
+    this.scheduleClaim(h);
     this.scheduleBots(h);
 
     // Tell everyone when a player has kept the table waiting long enough to be replaced.
@@ -346,19 +351,19 @@ export class Room extends DurableObject {
     }
   }
 
-  // Auto-pass practising humans whose claim window runs out (unless they tapped the tile).
-  schedulePractice(h) {
+  // Pass for people whose time to claim runs out (unless they are choosing a run).
+  scheduleClaim(h) {
     const cl = h.claim;
-    if (h.phase !== 'claim' || !cl.practice?.length) return;
-    const waiting = () => E.pendingSeats(h).filter(s => cl.practice.includes(s) && !cl.holding[s]);
+    if (h.phase !== 'claim') return;
+    const waiting = () => E.pendingSeats(h).filter(s => !this.isBot(s) && !cl.holding[s]);
     if (!waiting().length) return;
-    if (!cl.deadline) cl.deadline = Date.now() + this.table.settings.practiceSecs * 1000;
-    this.practiceTimer = setTimeout(() => {
+    if (!cl.deadline) cl.deadline = Date.now() + this.table.settings.claimSecs * 1000;
+    this.claimTimer = setTimeout(() => {
       if (this.table?.hand !== h || h.claim !== cl) return;
       try {
         for (const s of waiting()) { if (h.claim !== cl) break; this.act(s, { type: 'pass' }); }
         this.rush = true;
-      } catch (err) { console.error('practice auto-pass failed:', err); }
+      } catch (err) { console.error('auto-pass failed:', err); }
       this.changed();
     }, Math.max(0, cl.deadline - Date.now()));
   }
@@ -366,7 +371,10 @@ export class Room extends DurableObject {
   scheduleBots(h) {
     const speed = SPEEDS[this.table.settings.botSpeed] || SPEEDS.normal;
     const pending = E.pendingSeats(h);
-    if (h.phase === 'discard' && this.isBot(h.turn)) this.botTimer = setTimeout(() => this.runBots(h), this.rush ? 0 : speed.turn);
+    if (h.phase === 'discard' && this.isBot(h.turn)) {
+      const pause = Math.max(this.rush ? 0 : speed.turn, this.calledAt + speed.called - Date.now());
+      this.botTimer = setTimeout(() => this.runBots(h), pause);
+    }
     else if (pending.some(s => this.isBot(s))) this.botTimer = setTimeout(() => this.runBots(h), this.rush ? 0 : speed.claim);
     else if (!pending.length) this.rush = false; // a human's turn: back to normal pacing
   }

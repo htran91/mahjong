@@ -7,6 +7,24 @@ const newRoom = () => server.newRoom();
 const open = (code, token) => server.open(code, token);
 
 // Every test uses its own table, so they can all run at once.
+// How long each computer that takes a discard waits before it moves again.
+function watchClaims(client) {
+  const pauses = [], taken = v => v.hand.melds.flat().filter(m => m.claimed !== undefined).length;
+  let last = client.view, since = null;
+  const { onmessage } = client.ws;
+  client.ws.onmessage = e => {
+    onmessage(e);
+    const v = client.view;
+    if (v === last || !v.hand || !last.hand) return;
+    if (since && v.hand.log.at(-1).n + v.hand.discards.flat().length !== since.mark) { pauses.push(Date.now() - since.at); since = null; }
+    if (taken(v) > taken(last) && v.hand.phase === 'discard' && v.seats[v.hand.turn].kind === 'bot') {
+      since = { at: Date.now(), mark: v.hand.log.at(-1).n + v.hand.discards.flat().length };
+    }
+    last = v;
+  };
+  return pauses;
+}
+
 describe('rooms', { concurrency: true }, () => {
   before(() => server.start());
   after(async () => { await server.stop(); server.cleanUp(); });
@@ -158,6 +176,19 @@ describe('rooms', { concurrency: true }, () => {
     await alice.close(); await bob.close();
   });
 
+  test('time to claim runs out by itself, and the host sets how long it is', async () => {
+    const alice = await open(await newRoom());
+    await alice.join('Alice', 3); // the dealer is seat 1, so a computer discards first
+    await alice.post('fill');
+    await alice.post('settings', { claimSecs: 2, botSpeed: 'fast' });
+    await alice.post('start');
+    const { hand, serverNow } = await alice.until(v => v.actions.pass);
+    const left = hand.claim.deadline - serverNow;
+    assert.ok(left > 1000 && left <= 2000, `${left} ms`);
+    await alice.until(v => v.hand.claim?.id !== hand.claim.id, 4000);
+    await alice.close();
+  });
+
   // Two tables at once: each plays a hand to the end and deals the next one.
   for (const level of ['normal', 'hard']) {
     test(`a person and three ${level} computers can play a full hand`, async () => {
@@ -167,6 +198,7 @@ describe('rooms', { concurrency: true }, () => {
       await alice.post('settings', { botSpeed: 'fast' });
       await alice.post('start');
       await alice.until(v => v.hand);
+      const pauses = watchClaims(alice);
       let view;
       while ((view = await alice.until(v => v.hand.phase === 'over' || v.actions.discard || v.actions.pass)).hand.phase !== 'over') {
         const a = view.actions;
@@ -175,6 +207,7 @@ describe('rooms', { concurrency: true }, () => {
         await alice.until(v => v !== view);
       }
       assert.equal(view.seats.reduce((n, s) => n + s.score, 0), 0);
+      for (const ms of pauses) assert.ok(ms > 1300, `a computer moved ${ms} ms after claiming a tile`);
       await alice.post('action', { type: 'nextHand' });
       await alice.until(v => v.hand.number === 2 && v.hand.phase !== 'over');
       await alice.close();

@@ -97,15 +97,10 @@
   .tile.back { --c: 6; --r: 4; }
   .tile.claimed { filter: sepia(0.45) brightness(0.9); }
   .tile.last, .tile.win { box-shadow: var(--pxb-gold); }
-  .tile.pulse { animation: pulse 0.9s steps(2, jump-none) infinite; }
   .tile.pop { animation: pop 0.3s steps(4); }
   @keyframes pop { from { transform: translateY(-40%); opacity: 0; } to { transform: none; opacity: 1; } }
-  @keyframes pulse { 50% { box-shadow: 0 -3px 0 0 #fff2c4, 0 3px 0 0 #fff2c4, -3px 0 0 0 #fff2c4, 3px 0 0 0 #fff2c4; } }
 
-  .tile.tappable::before { content: ''; position: absolute; inset: -12px; } /* easier to hit on a phone */
-  .tile.tappable { cursor: pointer; animation: beckon 1s steps(2, jump-none) infinite; box-shadow: 0 -2px 0 0 #82bae8, 0 2px 0 0 #82bae8, -2px 0 0 0 #82bae8, 2px 0 0 0 #82bae8; }
-  @keyframes beckon { 50% { transform: translateY(-12%); } }
-  .timer { width: min(240px, 60vw); height: 6px; background: rgba(0,0,0,0.35); overflow: hidden; box-shadow: var(--pxb); }
+  .timer { width: min(180px, 36vw); height: 6px; background: rgba(0,0,0,0.35); overflow: hidden; box-shadow: var(--pxb); }
   .timer i { display: block; height: 100%; background: #a9c8f5; transform-origin: left; animation: drain linear forwards; }
   @keyframes drain { from { transform: scaleX(var(--from, 1)); } to { transform: scaleX(0); } }
   .tile.xs { --w: 18px; }
@@ -117,7 +112,6 @@
   .hand .tile { --w: var(--hw); cursor: pointer; transition: transform 0.1s steps(2); touch-action: manipulation; }
   .hand .tile.fresh { margin-left: calc(var(--hw) * 0.42); }
   .hand .tile.selected { transform: translateY(calc(var(--hw) * -0.36)); box-shadow: var(--pxb-gold), 0 10px 0 0 rgba(0,0,0,0.3); }
-  .hand .tile.tp::after { content: ''; position: absolute; left: 50%; bottom: -10px; width: 6px; height: 6px; margin-left: -3px; background: var(--gold); box-shadow: 0 0 0 2px var(--ink); }
   .hand.idle .tile { cursor: default; }
   @media (hover: hover) {
     .hand.can .tile:not(.selected):hover { transform: translateY(calc(var(--hw) * -0.14)); }
@@ -308,22 +302,18 @@
   .turn-ind.mine { animation: glow 1.4s ease-in-out infinite; }
   .turn-ind.off { visibility: hidden; }
 
-  .callout {
-    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-    background: rgba(5, 22, 16, 0.93); border: 1px solid rgba(236,185,79,0.55);
-    border-radius: 16px; padding: 12px 18px; text-align: center;
-    box-shadow: 0 14px 40px rgba(0,0,0,0.5);
-    display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 3;
-    animation: rise 0.2s ease-out; max-width: 92%;
-  }
-  .callout .who { font-size: 0.9375rem; color: var(--muted); overflow-wrap: anywhere; }
-  .callout .what { font-size: 1.375rem; line-height: 1; }
+  /* Shown for every discard, so it's small: it sits over the turn arrow and hides
+     as little of the discards as it can. The tile grows with the felt. */
   .felt { container-type: size; }
-  @container (max-height: 230px) { /* short felt: tile beside the text */
-    .callout { display: grid; grid-template-columns: auto auto; gap: 2px 12px; padding: 8px 14px; text-align: left; justify-items: start; width: max-content; }
-    .callout .tile.big { --w: 40px; grid-area: 1 / 1 / 3; align-self: center; }
-    .callout .who { align-self: end; } .callout .what { align-self: start; }
+  .callout {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3;
+    display: grid; grid-template-columns: auto auto; gap: 1px 10px; width: max-content; padding: 5px 12px 5px 8px;
+    animation: rise 0.2s ease-out;
   }
+  .callout .tile.big { --w: clamp(30px, 14cqh, 52px); grid-area: 1 / 1 / 3; align-self: center; }
+  .callout .who { font-size: 0.875rem; color: var(--muted); display: flex; gap: 0.3em; align-self: end; white-space: nowrap; }
+  .callout .who .nm { max-width: 6.5em; overflow: hidden; text-overflow: ellipsis; }
+  .callout .what { font-size: 1.25rem; line-height: 1; align-self: start; }
   @keyframes rise { from { opacity: 0; transform: translate(-50%, -44%); } }
 
   /* Call bubbles (碰 / 吃 / 槓 / 花 / 胡) */
@@ -333,12 +323,15 @@
     background: linear-gradient(180deg, #fff6df, #f1d9a2); color: #6a1a12;
     font-size: 1.375rem; padding: 6px 14px;
     box-shadow: 0 8px 22px rgba(0,0,0,0.45); white-space: nowrap; pointer-events: none;
-    animation: bub 1.5s ease forwards;
+    animation: bub var(--stay, 1.5s) ease forwards;
   }
   .bubble .cj { font-family: var(--cjk); font-size: 1.3rem; margin-right: 4px; }
   .bubble.win { background: linear-gradient(180deg, #ff7b6b, #c0322a); color: #fff; font-size: 1.6rem; }
   .bubble.flower { background: linear-gradient(180deg, #ffe1f0, #f2b3d1); color: #6b1747; font-size: 1.2rem; }
-  @keyframes bub { 0% { opacity: 0; transform: translate(-50%, -30%) scale(0.6); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); } 20% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -85%); } }
+  @keyframes bub { 0% { opacity: 0; transform: translate(-50%, -30%) scale(0.6); } 8% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); } 14% { transform: translate(-50%, -50%) scale(1); } 88% { opacity: 1; transform: translate(-50%, -50%); } 100% { opacity: 0; transform: translate(-50%, -85%); } }
+  /* A claimed tile on its way from the discards to whoever took it. */
+  .tile.flying { position: fixed; z-index: 29; margin: 0; pointer-events: none; transform-origin: 0 0; box-shadow: 0 0 0 2px var(--gold), 0 6px 0 2px rgba(0,0,0,0.35); }
+  .tile.landing { visibility: hidden; }
 
   /* Me */
   .me { flex-shrink: 0; position: relative; display: flex; flex-direction: column; gap: 2px; }
@@ -350,11 +343,9 @@
   .me-head .flowers { flex-shrink: 0; }
   .me-head .fl-count { display: none; color: var(--muted); }
   .me-head .flowers .tile { --w: 16px; }
-  .waits { display: inline-flex; align-items: center; gap: 3px; font-size: 1rem; color: var(--gold); padding: 2px 6px 2px 8px; border-radius: 999px; background: rgba(236,185,79,0.1); border: 1px solid rgba(236,185,79,0.3); flex-shrink: 0; font-family: var(--cjk); font-weight: 700; }
-  .waits .tile { --w: 17px; }
   .me-row {
     display: flex; align-items: flex-end; justify-content: center; gap: calc(var(--hw) * 0.3);
-    padding-top: calc(var(--hw) * 0.42); padding-bottom: 12px; /* room for the hint dots */
+    padding-top: calc(var(--hw) * 0.42); padding-bottom: 6px;
     min-height: calc(var(--hw) * 1.36 + var(--hw) * 0.56);
   }
   .my-melds { display: flex; gap: calc(var(--hw) * 0.12); align-items: flex-end; flex-shrink: 0; }
@@ -475,7 +466,6 @@
   }
   @media (orientation: landscape) and (max-height: 540px) and (max-width: 600px) {
     .bar button { padding: 0 6px; min-width: 42px; } .bar button > .cj { display: none; }
-    .waits { font-size: 0.9375rem; padding-inline: 4px; } .waits .tile { --w: 14px; }
   }
 
   /* ── Overlays & sheets ─────────────────────────────────────────── */
@@ -555,7 +545,7 @@
   .sheet h2 { color: var(--gold); text-shadow: 0 2px 0 var(--ink); }
 
   .btn, .icon-btn, .chip, .panel, .seat, .felt, .menu, .sheet, .callout, .bubble, #toast, .seg, .stepper,
-  .bar button, .turn-ind, .waits, .wind, .lvl, .meld, .flowers, .slot, .name-row input, .seg button, .menu button, .menu a { border-radius: 0 !important; }
+  .bar button, .turn-ind, .wind, .lvl, .meld, .flowers, .slot, .name-row input, .seg button, .menu button, .menu a { border-radius: 0 !important; }
 
   .btn {
     border: 0; background: var(--panel-2); box-shadow: var(--pxb), inset 0 -4px 0 rgba(0,0,0,0.28), var(--drop);
@@ -593,7 +583,6 @@
   .flowers { background: rgba(196,82,124,0.3); }
   .mini-back { border-radius: 0; background: var(--back); box-shadow: 0 0 0 1px var(--ink); }
   .me-head.turn .nm { color: var(--gold); text-shadow: 0 2px 0 var(--ink); }
-  .waits { border: 0; background: rgba(0,0,0,0.3); box-shadow: 0 0 0 2px var(--gold); font-family: var(--cjk); font-weight: 400; margin: 2px; }
 
   .felt {
     border: 0; background-color: var(--felt);
@@ -748,9 +737,7 @@
   <button id="m-move">Move my seat to another device</button>
   <button id="m-rules">How to play &amp; tai</button>
   <button id="m-result" class="hidden">Show last result</button>
-  <button id="m-hints">Ready-hand hints <span class="state" id="m-hints-state"></span></button>
   <button id="m-sound">Sound <span class="state" id="m-sound-state"></span></button>
-  <button id="m-prompts">Claim prompts <span class="state" id="m-prompts-state"></span></button>
   <hr>
   <button id="m-lobby">End game → lobby</button>
   <button id="m-leave">Leave my seat</button>
@@ -773,7 +760,7 @@
     <h3>Your turn</h3>
     <ul>
       <li>You draw automatically. The new tile sits a little apart from the rest.</li>
-      <li>Tap a tile to lift it, then press <b>Discard</b> to throw it away. Tap a lifted tile again to put it back, or tap a different tile to switch. With hints on, a gold dot under a tile means discarding it leaves you ready (聽).</li>
+      <li>Tap a tile to lift it, then press <b>Discard</b> to throw it away. Tap a lifted tile again to put it back, or tap a different tile to switch.</li>
       <li>Tap a player, or any discard pile, to see those tiles enlarged.</li>
       <li>If you hold four alike, you can <b>Kong</b> and draw a replacement from the back of the wall.</li>
     </ul>
@@ -783,7 +770,7 @@
       <li><b>Pung (碰)</b> or <b>Kong (槓)</b> from anyone.</li>
       <li><b>Chow (吃)</b> only from the player on your left, who plays just before you.</li>
       <li>If two players claim, a win beats a pung or kong, which beats a chow.</li>
-      <li><b>Practice mode:</b> turn <i>Claim prompts</i> off in the ☰ menu and the game stops telling you when you can claim. After every discard you get a few seconds to tap the tile yourself. If it's claimable, your options appear.</li>
+      <li><b>Watch every discard.</b> The game doesn't tell you when you can claim one, or when you're ready (聽). After each discard everyone has a few seconds to press Chi, Pung, Kong or Hu. Press <b>Pass</b> if you don't want it, and play moves on once everyone has answered.</li>
     </ul>
     <h3>End of a hand</h3>
     <p>The last 16 tiles are never drawn. If nobody has won by then, the hand is a draw. The dealer keeps dealing after a win or a draw (連莊) and passes the deal after a loss.</p>
@@ -902,9 +889,9 @@ const moved = (location.hash.match(/^#seat=([\w-]{36})$/) || [])[1];
 if (room && moved) store.set(tokenKey, moved);
 if (location.hash) history.replaceState(null, '', location.pathname);
 let token = room ? moved || store.get(tokenKey, null) : null;
-let hintsOn = store.get('mj-hints', '1') === '1';
 let S = null, selected = null, clockOffset = 0, choosing = null;
 let lastSeq = null, lastHandNum = null, lastDiscardId = null, resultDismissed = false, wasMyMove = false;
+let shownClaim = null, claimShownAt = 0; // the tile being claimed, and when it appeared here
 
 // One WebSocket carries everything: our requests, their replies, and the
 // server's view of the table after every change (see src/room.js).
@@ -962,8 +949,11 @@ function post(path, body = {}) {
     ws.send(JSON.stringify({ id, path, body }));
   });
 }
-const act = (type, extra = {}) => post('action', { type, ...extra }).catch(err => {
-  if (type !== 'nextHand') toast(err.message); // someone else dealt the next hand first
+// `claim` says which tile this answers, so a late press can't land on the next one.
+const act = (type, extra = {}) => post('action', { type, claim: S.hand?.claim?.id, ...extra }).catch(err => {
+  if (type === 'nextHand') return; // someone else dealt it first
+  if (type === 'pass' && /^Too late/.test(err.message)) return; // time ran out, which is a pass anyway
+  toast(err.message);
 });
 
 function toast(msg) {
@@ -982,6 +972,7 @@ function onState(v) {
   if (token && v.you === null && v.reclaim === null) { token = null; store.set(tokenKey, null); } // that seat is gone for good
   if (v.you !== null) store.set('mj-last-room', room);
   const first = S === null;
+  const taken = first || !S.hand ? null : discardOnScreen(S.hand.lastDiscard);
   S = v;
   if (v.serverNow) clockOffset = v.serverNow - Date.now();
   const h = v.hand;
@@ -991,6 +982,8 @@ function onState(v) {
   if (h && lastSeq !== null) for (const e of h.log) if (e.n > lastSeq) fresh.push(e);
   if (h) lastSeq = h.log.length ? h.log[h.log.length - 1].n : 0;
 
+  const claimId = h?.claim?.id ?? null;
+  if (claimId !== shownClaim) { shownClaim = claimId; claimShownAt = performance.now(); choosing = null; }
   const newDiscard = !!(h && h.lastDiscard && h.lastDiscard.id !== lastDiscardId);
   if (newDiscard && !first) Sound.clack();
   if (selected !== null && !(h && v.actions.discard && h.myTiles.includes(selected))) selected = null;
@@ -1000,13 +993,14 @@ function onState(v) {
   // Announce what players just did (after render so bubbles attach to fresh DOM).
   for (const e of fresh) {
     if (['pung', 'chow', 'kong', 'flower', 'win'].includes(e.kind) && e.seat !== null) {
+      if (taken && TAKES.includes(e.kind)) flyTile(taken, e.seat);
       bubble(e.seat, e.kind);
       if (e.kind === 'win') Sound.win(); else if (e.kind !== 'flower') Sound.call();
     }
   }
 
   const a = v.actions;
-  const myMove = !!(a.discard || (a.pass && !(a.practiceClaim && !a.holding)));
+  const myMove = !!a.discard; // claims stay silent: a sound would give them away
   if (myMove && !wasMyMove && !first) { Sound.chime(); try { navigator.vibrate && navigator.vibrate(35); } catch {} }
   wasMyMove = myMove;
   document.title = myMove ? '● Your move · Mahjong' : 'Mahjong';
@@ -1082,12 +1076,12 @@ function settingsHtml() {
   if (!isHost()) { // everyone sees the settings; only the host gets the controls
     const row = (label, value) => `<div class="field"><label>${label}</label><b>${value}</b></div>`;
     return row('Base points (底)', st.base) + row('Points per tai (台)', st.taiValue) +
-      row('Practice claim window', `${st.practiceSecs || 4} seconds`) + row('Computer speed', st.botSpeed[0].toUpperCase() + st.botSpeed.slice(1));
+      row('Time to claim', `${st.claimSecs} seconds`) + row('Computer speed', st.botSpeed[0].toUpperCase() + st.botSpeed.slice(1));
   }
   return `
     <div class="field"><label>Base points (底)</label><div class="stepper" data-setting="base"><button data-d="-1" aria-label="Less">−</button><span>${st.base}</span><button data-d="1" aria-label="More">+</button></div></div>
     <div class="field"><label>Points per tai (台)</label><div class="stepper" data-setting="taiValue"><button data-d="-1" aria-label="Less">−</button><span>${st.taiValue}</span><button data-d="1" aria-label="More">+</button></div></div>
-    <div class="field"><label>Practice claim window (sec)</label><div class="stepper" data-setting="practiceSecs"><button data-d="-1" aria-label="Less">−</button><span>${st.practiceSecs || 4}</span><button data-d="1" aria-label="More">+</button></div></div>
+    <div class="field"><label>Time to claim (sec)</label><div class="stepper" data-setting="claimSecs"><button data-d="-1" aria-label="Less">−</button><span>${st.claimSecs}</span><button data-d="1" aria-label="More">+</button></div></div>
     <div class="field wide"><label>Computer speed</label><div class="seg" data-speed>${['slow', 'normal', 'fast'].map(s =>
       `<button data-sp="${s}" class="${st.botSpeed === s ? 'on' : ''}">${s[0].toUpperCase() + s.slice(1)}</button>`).join('')}</div></div>`;
 }
@@ -1107,7 +1101,6 @@ function renderGame(poppedId = null) {
 
   const pending = h.claim ? h.claim.waitingOn : [];
   const activeSeat = h.phase === 'discard' ? h.turn : null;
-  const scouting = !!(a.practiceClaim && !a.holding); // practice window: no hints until they tap
 
   // Opponent cards
   for (const rel of [1, 2, 3]) {
@@ -1129,11 +1122,10 @@ function renderGame(poppedId = null) {
 
   // Ponds
   const lastId = h.lastDiscard ? h.lastDiscard.id : null;
-  const claimId = h.claim && h.claim.kind === 'discard' ? h.claim.id : null;
   for (let rel = 0; rel < 4; rel++) {
     const s = seatAt(rel);
     $(`pond-${POS[rel]}`).innerHTML = h.discards[s].map(id => tileHtml(id,
-      `${id === lastId ? 'last' : ''} ${id === claimId ? (scouting ? 'tappable' : (a.practiceClaim || v.seats[me].practice) ? '' : 'pulse') : ''} ${id === poppedId ? 'pop' : ''}`)).join('');
+      `${id === lastId ? 'last' : ''} ${id === poppedId ? 'pop' : ''}`)).join('');
   }
 
   // Turn arrow: gold toward whoever is choosing a discard; muted toward the
@@ -1143,36 +1135,31 @@ function renderGame(poppedId = null) {
   ti.className = `turn-ind ${pointAt === null ? 'off' : ''} ${h.phase === 'discard' ? 'on' : ''} ${h.phase === 'discard' && h.turn === me ? 'mine' : ''}`;
   if (pointAt !== null) ti.querySelector('svg').style.transform = `rotate(${[180, 90, 0, 270][relOf(pointAt)]}deg)`;
 
-  // Callout: a discard I can claim
+  // Callout: every discard, shown large while there is time to claim it
   const co = $('callout');
-  if (h.claim && pending.includes(me) && !scouting) {
-    co.innerHTML = `<div class="who">${esc(seatName(h.claim.from))} ${h.claim.kind === 'robKong' ? 'is extending a kong with' : 'discarded'}</div>
+  if (h.claim && pending.includes(me)) {
+    co.innerHTML = `<div class="who"><span class="nm">${esc(seatName(h.claim.from))}</span> ${h.claim.kind === 'robKong' ? 'adds to a kong' : 'discarded'}</div>
       ${tileHtml(h.claim.id, 'big')}<div class="what">${typeName(typeOf(h.claim.id))}</div>`;
     co.classList.remove('hidden');
   } else co.classList.add('hidden');
 
   // Me
   const mine = v.seats[me];
-  const hints = hintsOn ? h.hints : null;
-  const waits = hints && hints.waits && hints.waits.length ? hints.waits : null;
   const head = $('me-head');
   head.className = `me-head ${activeSeat === me ? 'turn' : ''}`;
   head.innerHTML = (`<span class="wind ${h.dealer === me ? 'dealer' : ''}">${WIND_CH[h.seatWinds[me]]}</span>
     <span class="nm">${esc(mine.name)}</span><span class="sc ${scCls(mine.score)}">${fmt(mine.score)}</span>
-    ${flowersHtml(h.flowers[me])}${h.flowers[me].length ? `<span class="fl-count">✿${h.flowers[me].length}</span>` : ''}<span class="spacer"></span>
-    ${waits ? `<span class="waits" title="Ready: waiting on these tiles">聽 ${waits.map(t => tileHtml(t, '', true)).join('')}</span>` : ''}`);
+    ${flowersHtml(h.flowers[me])}${h.flowers[me].length ? `<span class="fl-count">✿${h.flowers[me].length}</span>` : ''}<span class="spacer"></span>`);
 
   $('my-melds').innerHTML = h.melds[me].map(m => meldHtml(m)).join('');
   const fresh = h.lastDraw;
   const tiles = sortIds(h.myTiles.filter(id => id !== fresh));
   if (fresh !== null && h.myTiles.includes(fresh)) tiles.push(fresh);
-  const dw = hints && hints.discardWaits ? hints.discardWaits : null;
   const hand = $('hand');
   hand.className = `hand ${a.discard ? 'can' : 'idle'}`;
   const tileEl = id => tileHtml(id, [
     id === selected ? 'selected' : '',
     id === fresh ? 'fresh' : '',
-    dw && dw[typeOf(id)] ? 'tp' : '',
     h.result && h.result.winner === me && id === h.result.winTile ? 'win' : '',
   ].join(' '));
   // One group per category (characters, dots, bamboo, honours) plus the fresh draw,
@@ -1193,23 +1180,20 @@ function renderGame(poppedId = null) {
   fit();
 }
 
-// The same six buttons are always there, in every layout. With claim prompts on,
-// calls you can make light up and the rest are disabled. With prompts off
-// (practice) every call stays neutral and pressable, so nothing gives the
-// answer away; pressing one you can't make just says so. Your own self-drawn
-// win / kong still light up, since those aren't claims.
+// The same six buttons are always there, in every layout. While there is time to
+// claim a discard, every call is pressable whether or not it's possible, so the
+// buttons never give the answer away. Your own self-drawn win or kong does light
+// up, since that isn't a claim.
 function renderActions() {
   const a = S.actions, h = S.hand;
-  const practice = !!(S.seats[S.you] && S.seats[S.you].practice);
-  const reveal = !practice || a.holding;
-  const can = { chi: !!a.chows, pung: !!a.pung, kong: !!(a.claimKong || a.kongs), hu: !!(a.tsumo || a.ron) };
+  const robKong = a.pass && h.claim.kind === 'robKong'; // such a tile can only be won on
   const self = { kong: !!a.kongs, hu: !!a.tsumo };
   if (choosing === 'chow' && !a.chows) choosing = null;
   if (choosing === 'kong' && !(a.kongs && a.kongs.length > 1)) choosing = null;
   const kb = key => `<span class="kb">${key}</span>`; // keyboard hint, desktop only
   const call = (key, cj, label, hk) => {
-    const on = can[key] && (reveal || self[key]);
-    return `<button data-bar="${key}" class="${on ? 'on' : ''} ${key === 'hu' ? 'win' : ''}" ${!practice && !can[key] ? 'disabled' : ''}><span class="cj">${cj}</span>${label}${kb(hk)}</button>`;
+    const on = self[key], open = on || (a.pass && (!robKong || key === 'hu'));
+    return `<button data-bar="${key}" class="${on ? 'on' : ''} ${key === 'hu' ? 'win' : ''}" ${open ? '' : 'disabled'}><span class="cj">${cj}</span>${label}${kb(hk)}</button>`;
   };
   const goOk = a.nextHand || (a.discard && selected !== null);
   const go = (a.nextHand ? '<span class="cj">▶</span>Next hand' : `${a.discard && selected !== null ? tileHtml(selected) : '<span class="cj">打</span>'}Discard`) + kb('↵');
@@ -1235,6 +1219,7 @@ function renderActions() {
 
 function barPress(key) {
   const a = S.actions;
+  if (a.pass && performance.now() - claimShownAt < 300) return; // meant for the tile before this one
   if (key === 'go') return a.nextHand ? act('nextHand') : discardSelected();
   if (key === 'pass') return a.pass && act('pass');
   if (key === 'hu' && (a.tsumo || a.ron)) return act(a.tsumo ? 'tsumo' : 'ron');
@@ -1247,13 +1232,14 @@ function barPress(key) {
   if (key === 'chi' && a.chows) {
     if (a.chows.length === 1) return act('chow', { start: a.chows[0] });
     // Several runs to pick from: pressing Chi commits to claiming, so stop the
-    // claim timer (same as tapping the tile) while the player picks one.
-    if (a.practiceClaim && !a.holding) act('hold');
+    // claim timer while the player picks one.
+    if (!a.holding) act('hold');
     choosing = 'chow'; renderStatus(); return renderActions();
   }
-  // Only reachable in practice mode (otherwise the button is disabled).
-  const name = { chi: 'chi', pung: 'pung', kong: 'kong', hu: 'win' }[key];
-  toast(a.pass ? `Nothing to claim: no ${name} on that tile` : 'Nothing to claim right now');
+  if (!a.pass) return;
+  toast(key === 'hu' ? "That tile doesn't complete your hand"
+    : key === 'chi' && relOf(S.hand.claim.from) !== 3 ? 'You can only chi from the player on your left'
+    : `You can't ${key} that tile`);
 }
 
 // People holding up the game whom anyone may now replace. During a claim we can't
@@ -1274,27 +1260,20 @@ function renderStatus() {
     html = h.result.draw ? 'Draw (流局). The wall is exhausted.' : `<b>${esc(seatName(h.result.winner))}</b> won with ${h.result.tai} tai`;
   } else if (h.phase === 'discard' && h.turn === me) {
     mine = true;
-    const dw = hintsOn && h.hints && h.hints.discardWaits;
     if (selected !== null) {
-      const w = dw && dw[typeOf(selected)];
-      html = `<span>Discard <b>${typeName(typeOf(selected))}</b>?${land ? '' : ' Tap it again to keep it.'}</span>` +
-        (w ? ` <span style="color:var(--gold)">→ ready on ${w.map(t => tileHtml(t, '', true)).join('')}</span>` : '');
+      html = `<span>Discard <b>${typeName(typeOf(selected))}</b>?${land ? '' : ' Tap it again to keep it.'}</span>`;
     } else if (a.tsumo) html = '<b style="color:#ffb3a8">Your hand is complete. Declare the win!</b>';
-    else html = dw && Object.keys(dw).length ? 'Your turn. Discard a gold-dot tile to be ready.' : 'Your turn. Choose a tile to discard.';
+    else html = 'Your turn. Choose a tile to discard.';
   } else if (h.phase === 'discard') {
     html = `${esc(seatName(h.turn))} is choosing…`;
-  } else if (h.phase === 'claim' && pending.includes(me) && a.practiceClaim && !a.holding) {
-    mine = true;
-    const left = h.claim.deadline ? Math.max(0, h.claim.deadline - (Date.now() + clockOffset)) : 0;
-    const total = (v.settings.practiceSecs || 4) * 1000;
-    html = `<span>Can you use this discard?${land ? '' : ` ${layout() === 'desk' ? 'Click' : 'Tap'} it or a call button.`}</span>
-      <span class="timer"><i style="animation-duration:${left}ms; --from:${Math.min(1, left / total).toFixed(3)}"></i></span>`;
   } else if (h.phase === 'claim' && pending.includes(me) && choosing === 'chow') {
     mine = true;
-    html = `Which run do you want to reveal?${layout() === 'desk' ? ` Press 1–${S.actions.chows.length}.` : ''}`;
+    html = `Which run do you want to reveal?${layout() === 'desk' ? ` Press 1–${a.chows.length}.` : ''}`;
   } else if (h.phase === 'claim' && pending.includes(me)) {
     mine = true;
-    html = h.claim.kind === 'robKong' ? 'Rob the kong to win, or pass' : 'Claim it, or pass';
+    const left = h.claim.deadline ? Math.max(0, h.claim.deadline - (Date.now() + clockOffset)) : 0;
+    html = `<span>${h.claim.kind === 'robKong' ? 'Win on it, or pass' : 'Claim it, or pass'}</span>` + (a.holding ? ''
+      : `<span class="timer"><i style="animation-duration:${left}ms; --from:${Math.min(1, left / (v.settings.claimSecs * 1000)).toFixed(3)}"></i></span>`);
   } else if (h.phase === 'claim') {
     html = 'Waiting for the other players…';
   }
@@ -1504,8 +1483,9 @@ addEventListener('resize', () => {
   clearTimeout(fitLate); fitLate = setTimeout(fit, 250); // phones can report stale sizes mid-rotation
 });
 
-/* ════════════════ Call bubbles ════════════════ */
-const CALLS = { pung: ['碰', 'Pung'], chow: ['吃', 'Chow'], kong: ['槓', 'Kong'], flower: ['花', 'Flower'], win: ['胡', 'Win!'] };
+/* ════════════════ Claims: the tile moves, and a bubble says what was called ════════════════ */
+const CALLS = { pung: ['碰', 'Pung'], chow: ['吃', 'Chi'], kong: ['槓', 'Kong'], flower: ['花', 'Flower'], win: ['胡', 'Win!'] };
+const TAKES = ['pung', 'chow', 'kong'];
 function bubble(seat, kind) {
   if (!S || S.you === null || $('game').classList.contains('hidden')) return;
   const rel = relOf(seat);
@@ -1515,10 +1495,47 @@ function bubble(seat, kind) {
   const b = document.createElement('div');
   b.className = `bubble ${kind}`;
   b.innerHTML = `<span class="cj">${cj}</span>${en}`;
-  b.style.left = `${r.left + r.width / 2}px`;
-  b.style.top = `${r.top + r.height / 2}px`;
   document.body.appendChild(b);
-  setTimeout(() => b.remove(), 1600);
+  let x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const took = TAKES.includes(kind), stay = took ? 2600 : 1500;
+  if (took && rel !== 0) { // just outside their card, clear of the tiles being laid down
+    const f = $('felt').getBoundingClientRect(), dx = b.offsetWidth / 2 + 6, dy = b.offsetHeight / 2 + 6;
+    if (r.bottom <= f.top + 8) y = r.bottom + dy; else x = r.right <= f.left + 8 ? r.right + dx : r.left - dx;
+    x = Math.max(dx, Math.min(innerWidth - dx, x));
+  }
+  b.style.cssText = `left:${x}px; top:${y}px; --stay:${stay}ms`;
+  setTimeout(() => b.remove(), stay + 100);
+}
+
+// The latest discard and where it is drawn right now, if it is.
+function discardOnScreen(d) {
+  const el = d && $(`pond-${POS[relOf(d.by)]}`).querySelector(`.tile[data-id="${d.id}"]`);
+  const r = el && el.getBoundingClientRect();
+  return r && r.width ? { id: d.id, r } : null;
+}
+
+// Slide a claimed tile from the discards to its new place in front of `seat`.
+function flyTile({ id, r: from }, seat) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden) return;
+  if (!S.hand.melds[seat].some(m => m.claimed === id)) return; // a kong from their own hand
+  const rel = relOf(seat);
+  const spot = (rel === 0 ? $('my-melds') : $(`seat-${POS[rel]}`)).querySelector(`.tile[data-id="${id}"]`);
+  const to = spot && spot.getBoundingClientRect();
+  if (!to || !to.width) return;
+  const fly = document.createElement('div');
+  fly.className = 'tile flying';
+  fly.title = spot.title;
+  fly.style.cssText = `${spot.getAttribute('style')}; --w:${from.width}px; left:${from.left}px; top:${from.top}px`;
+  document.body.appendChild(fly);
+  spot.classList.add('landing');
+  const end = to.width / from.width, lift = Math.max(1.5, 38 / from.width); // big enough to follow on a phone
+  const at = (x, y, k) => `translate(${x}px, ${y}px) scale(${k})`;
+  fly.animate([
+    { transform: at(0, 0, 1), easing: 'ease-out' },
+    { transform: at(from.width * (1 - lift) / 2, from.height * (1 - lift) / 2, lift), offset: 0.25, easing: 'ease-in-out' },
+    { transform: at(to.left - from.left, to.top - from.top, end) },
+  ], { duration: 1000, fill: 'forwards' });
+  setTimeout(() => { fly.remove(); spot.classList.remove('landing'); }, 1000);
 }
 
 /* ════════════════ Events ════════════════ */
@@ -1540,14 +1557,6 @@ $('hand').addEventListener('click', e => {
 document.addEventListener('click', e => {
   Sound.unlock();
   const t = e.target;
-  const pondTile = t.closest('.pond .tile[data-id]');
-  if (pondTile && S?.actions.practiceClaim && !S.actions.holding) {
-    const a = S.actions;
-    if (Number(pondTile.dataset.id) !== S.hand.claim.id) return toast('Only the latest discard can be claimed');
-    if (a.ron || a.pung || a.claimKong || a.chows) return act('hold');
-    toast('Nothing to claim there');
-    return act('pass');
-  }
   const barBtn = t.closest('[data-bar]');
   if (barBtn) return barPress(barBtn.dataset.bar);
   if (t.closest('[data-choose-cancel]')) { choosing = null; renderStatus(); return renderActions(); }
@@ -1582,8 +1591,8 @@ document.addEventListener('click', e => {
   if (q('[data-dismiss-result]')) { resultDismissed = true; return renderGame(); }
   const seatCard = q('.seat[data-seat]');
   if (seatCard) return renderDetail(Number(seatCard.dataset.seat));
-  const pond = q('.pond'); // tap a discard pile to see it enlarged (not in practice mode, where tapping a discard claims it)
-  if (pond && S?.hand && !S.seats[S.you].practice) return renderDetail(seatAt(POS.indexOf(pond.id.slice(5))));
+  const pond = q('.pond'); // tap a discard pile to see it enlarged
+  if (pond && S?.hand) return renderDetail(seatAt(POS.indexOf(pond.id.slice(5))));
   const close = q('[data-close]');
   if (close) $(close.dataset.close).classList.add('hidden');
   if (t.classList.contains('overlay') && t.id !== 'result') t.classList.add('hidden');
@@ -1621,8 +1630,6 @@ async function leave() {
 }
 
 function syncMenu() {
-  $('m-hints-state').textContent = hintsOn ? 'On' : 'Off';
-  $('m-prompts-state').textContent = S && S.you !== null && S.seats[S.you] && S.seats[S.you].practice ? 'Off · practice' : 'On';
   $('sound-btn').textContent = Sound.on ? '🔊' : '🔇';
   $('m-sound-state').textContent = Sound.on ? 'On' : 'Off';
 }
@@ -1630,12 +1637,6 @@ function toggleSound() { Sound.on = !Sound.on; store.set('mj-sound', Sound.on ? 
 $('menu-btn').addEventListener('click', () => { syncMenu(); $('menu').classList.toggle('hidden'); });
 $('sound-btn').addEventListener('click', toggleSound);
 $('m-sound').addEventListener('click', toggleSound);
-$('m-hints').addEventListener('click', () => { hintsOn = !hintsOn; store.set('mj-hints', hintsOn ? '1' : '0'); syncMenu(); renderGame(); });
-$('m-prompts').addEventListener('click', () => {
-  const on = !(S && S.you !== null && S.seats[S.you].practice);
-  post('prefs', { practice: on }).then(() => toast(on ? 'Claim prompts off: tap discards yourself to claim' : 'Claim prompts on')).catch(err => toast(err.message));
-  $('menu').classList.add('hidden');
-});
 $('m-rules').addEventListener('click', () => { $('menu').classList.add('hidden'); $('rules').classList.remove('hidden'); });
 $('lobby-rules').addEventListener('click', () => $('rules').classList.remove('hidden'));
 $('m-table').addEventListener('click', () => { $('menu').classList.add('hidden'); renderTableSheet(); $('table-sheet').classList.remove('hidden'); });

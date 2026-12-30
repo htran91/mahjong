@@ -26,9 +26,66 @@ test('computer players finish 100 hands with every tile and point accounted for'
   }
 });
 
-test('nobody is told which other player could claim a discard', () => {
+const people = () => {
   const t = E.newTable();
   t.seats = [0, 1, 2, 3].map(i => ({ kind: 'human', name: `P${i}`, token: `t${i}`, score: 0 }));
+  return t;
+};
+
+test('everyone gets time to answer every discard, whether or not they can claim it', () => {
+  const t = people();
+  let nothing = 0, something = 0;
+  for (let hand = 0; hand < 10; hand++) {
+    E.startHand(t);
+    const h = t.hand;
+    while (h.phase !== 'over') {
+      if (h.phase === 'discard') { E.act(t, h.turn, { type: 'discard', tile: h.hands[h.turn][0] }); continue; }
+      const { from, id } = h.claim, others = [1, 2, 3].map(k => (from + k) % 4);
+      assert.deepEqual(E.pendingSeats(h).sort(), others.sort());
+      for (const s of others) {
+        const a = E.available(t, s);
+        assert.equal(a.pass, true);
+        a.ron || a.pung || a.chows ? something++ : nothing++;
+        assert.equal(h.claim?.id, id); // still open until the last person has answered
+        E.act(t, s, { type: 'pass', claim: id });
+      }
+    }
+  }
+  assert.ok(nothing > 0 && something > 0);
+});
+
+test('adding to a kong gives everyone time to rob it, not only whoever can', () => {
+  const t = people();
+  E.startHand(t);
+  const h = t.hand, me = h.turn;
+  h.melds[me] = [{ kind: 'pung', tile: 33, tiles: [132, 133, 134], concealed: false }];
+  h.hands[me] = [135, ...h.hands[me].filter(id => id < 132).slice(0, 13)];
+  for (const s of [0, 1, 2, 3]) if (s !== me) h.hands[s] = h.hands[s].filter(id => id < 132);
+  E.act(t, me, { type: 'kong', tile: 33 });
+  assert.equal(h.claim.kind, 'robKong');
+  assert.equal(E.pendingSeats(h).length, 3);
+});
+
+test('a press that arrives late does not count for the next discard', () => {
+  const t = people();
+  E.startHand(t);
+  const h = t.hand;
+  E.act(t, h.turn, { type: 'discard', tile: h.hands[h.turn][0] });
+  const { id, from } = h.claim, seat = (from + 1) % 4;
+  assert.throws(() => E.act(t, seat, { type: 'pass', claim: id + 1 }), /Too late/);
+  assert.ok(E.pendingSeats(h).includes(seat));
+  for (const s of E.pendingSeats(h)) E.act(t, s, { type: 'pass', claim: id });
+  assert.throws(() => E.act(t, seat, { type: 'pung', claim: id }), /Too late/);
+});
+
+test('players are not told that their hand is ready', () => {
+  const t = people();
+  E.startHand(t);
+  for (const s of [0, 1, 2, 3]) assert.ok(!('hints' in E.viewFor(t, s).hand));
+});
+
+test('nobody is told which other player could claim a discard', () => {
+  const t = people();
   let checked = 0;
   for (let hand = 0; hand < 20; hand++) {
     E.startHand(t);
