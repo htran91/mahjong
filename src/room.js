@@ -300,6 +300,12 @@ export class Room extends DurableObject {
     }
   }
 
+  checkName(name) {
+    if (this.findSeat(p => p.kind === 'human' && p.name.toLowerCase() === name.toLowerCase()) !== null) {
+      throw new Error(`${name} is already at this table. If that's you, use the browser you joined with, or have a friend replace you with a computer and then take that seat over.`);
+    }
+  }
+
   // { name, seat? }: take over from a computer player, keeping its hand and score.
   // With no seat given, prefer the one a computer is holding for this person,
   // then one that nobody is due back to.
@@ -309,9 +315,7 @@ export class Room extends DurableObject {
     const name = String(body.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 20);
     if (!name) throw new Error('Enter a name');
     if (this.seatOf(hello.token) !== null) throw new Error('You already have a seat');
-    if (this.findSeat(p => p.kind === 'human' && p.name.toLowerCase() === name.toLowerCase()) !== null) {
-      throw new Error(`${name} is already at this table. If that's you, use the browser you joined with, or have a friend replace you with a computer and then take that seat over.`);
-    }
+    this.checkName(name);
     let seat = body.seat ?? null;
     if (seat === null) {
       seat = [
@@ -338,6 +342,7 @@ export class Room extends DurableObject {
     const seat = this.reclaimable(token);
     if (seat === null) throw new Error('Someone else has taken that seat');
     const { was, score } = this.table.seats[seat];
+    this.checkName(was.name);
     this.table.seats[seat] = { kind: 'human', name: was.name, token: was.token, score };
     this.table.waitSince = Date.now();
     this.note(seat, `${was.name} is back`);
