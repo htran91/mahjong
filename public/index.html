@@ -206,6 +206,11 @@
   .err:empty { display: none; }
   .lobby-foot { text-align: center; padding: 6px 0 calc(var(--safe-b) + 14px); }
   .lobby-foot a, .lobby-foot button { display: inline-block; color: var(--muted); font-size: 0.9375rem; text-decoration: underline; padding: 10px 12px; min-height: 40px; }
+  .learn { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
+  .learn .txt { flex: 1 1 190px; min-width: 0; }
+  .learn h2 { margin-bottom: 4px; }
+  .learn .btn { flex: 0 1 auto; color: var(--text); }
+  #home:not(.hidden) ~ .lobby-foot #lobby-tutorial { display: none; } /* the home screen has its own way in */
   .note { font-size: 0.9375rem; color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
   .note a { color: var(--gold); display: inline-block; padding: 10px 8px; }
   .panel .note + .lobby-cta, .panel .name-row + .note { margin-top: 12px; }
@@ -630,6 +635,10 @@
         <div class="lobby-cta"><button class="btn primary" id="create">New private table</button></div>
         <div class="err" id="create-err"></div>
       </div>
+      <div class="panel learn">
+        <div class="txt"><h2>New to mahjong?</h2><p class="note">Play a practice hand that shows you the game and every button.</p></div>
+        <a class="btn" href="/tutorial">Start the tutorial</a>
+      </div>
       <div class="panel">
         <h2>Join a table</h2>
         <form class="name-row" id="code-form" autocomplete="off">
@@ -675,6 +684,7 @@
     </div>
     <div class="lobby-foot">
       <button id="lobby-rules">How to play</button>
+      <a href="/tutorial" id="lobby-tutorial">Take the tutorial</a>
       <button id="lobby-reset" class="hidden">Reset table</button>
       <a href="/" id="lobby-home">Home</a>
     </div>
@@ -860,9 +870,10 @@ const Sound = {
 
 /* ════════════════ State & networking ════════════════ */
 const $ = id => document.getElementById(id);
+let tutorial = null; // set by tutorial.js at /tutorial, where it plays the server's part and nothing is saved
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } },
-  set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
+  set(k, v) { if (tutorial) return; try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
 };
 // The table's code comes from the address: /r/<code>. No code means the home screen.
 const CODE = /^[2-9a-hjkmnp-z]{6}$/;
@@ -969,6 +980,7 @@ $('conn').addEventListener('click', tryNow);
 $('opening-retry').addEventListener('click', tryNow);
 
 function post(path, body = {}) {
+  if (tutorial) return tutorial.post(path, body);
   return new Promise((resolve, reject) => {
     if (!ws || ws.readyState !== WebSocket.OPEN) return reject(new Error('Reconnecting. Try again in a moment.'));
     const id = nextId++;
@@ -1670,6 +1682,7 @@ $('m-result').addEventListener('click', () => { $('menu').classList.add('hidden'
 $('m-invite').addEventListener('click', () => { $('menu').classList.add('hidden'); copyInvite(); });
 $('m-move').addEventListener('click', () => { $('menu').classList.add('hidden'); copyLink(`${inviteUrl()}#seat=${token}`, "Copied. Open it on your other device. Don't share it: it controls your seat."); });
 $('invite-copy').addEventListener('click', copyInvite);
+if (room) $('lobby-tutorial').href = `/tutorial?table=${room}`; // so that it leads back here
 $('invite-link').addEventListener('focus', e => e.target.select());
 $('m-lobby').addEventListener('click', () => { $('menu').classList.add('hidden'); if (confirm('End this game for everyone and return to the lobby?')) post('lobby').catch(err => toast(err.message)); });
 $('m-leave').addEventListener('click', () => { $('menu').classList.add('hidden'); leave(); });
@@ -1746,6 +1759,13 @@ function tableGone(ended) {
   showHome(ended ? 'Everyone has left the game, so that table is closed.'
     : "That table doesn't exist, or nobody has played there for a day. Check the link, or start a new one.");
 }
+// The tutorial is a practice table that needs no server. Its files load only at /tutorial.
+function openTutorial() {
+  for (const file of ['tutorial-game', 'tutorial-steps', 'tutorial']) {
+    document.body.append(Object.assign(document.createElement('script'), { src: `/${file}.js`, async: false,
+      onerror: () => showHome('The tutorial could not load. Check your connection and try again.') }));
+  }
+}
 $('create').addEventListener('click', async () => {
   $('create').disabled = true;
   $('create-err').textContent = '';
@@ -1766,6 +1786,7 @@ $('code-form').addEventListener('submit', e => {
 
 if (room && CODE.test(room)) { $('invite-link').value = inviteUrl(); connect(); setTimeout(showConnection, 400); } // usually connected by then
 else if (room) tableGone();
+else if (/^\/tutorial\/?$/.test(location.pathname)) openTutorial();
 else showHome();
 </script>
 </body>
