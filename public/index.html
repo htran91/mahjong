@@ -296,6 +296,17 @@
   #pond-left { grid-area: pl; } #pond-right { grid-area: pr; }
   #pond-top { grid-area: pt; align-content: end; } #pond-bottom { grid-area: pb; }
 
+  /* Says what was just called: 碰 吃 槓 花 胡 */
+  .bubble { position: fixed; z-index: 30; transform: translate(-50%, -50%); font-size: 1.375rem; white-space: nowrap; pointer-events: none; animation: bub var(--stay, 1.5s) forwards; }
+  .bubble .cj { font-size: 1.3rem; margin-right: 4px; }
+  .bubble.win { font-size: 1.6rem; }
+  @keyframes bub {
+    0% { opacity: 0; transform: translate(-50%, -30%) scale(0.6); }
+    8% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+    14%, 88% { opacity: 1; transform: translate(-50%, -50%); }
+    100% { opacity: 0; transform: translate(-50%, -60%); }
+  }
+
   /* A claimed tile on its way from the discards to whoever took it. */
   .tile.flying { position: fixed; z-index: 29; margin: 0; pointer-events: none; transform-origin: 0 0; box-shadow: 0 0 0 2px var(--gold), 0 6px 0 2px rgba(0,0,0,0.35); }
   .tile.landing { visibility: hidden; }
@@ -583,6 +594,7 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
     .timer i { animation-duration: var(--left) !important; } /* it tells the time, so it still has to run */
+    .bubble { animation: none; } /* or it would be over before anyone saw it */
   }
 </style>
 </head>
