@@ -8,6 +8,7 @@ Open the site, press **New private table**, and send the link (`/r/k7m2qx`) to y
 
 - **Your seat is remembered by your browser.** Refresh or lose signal and you're back where you were. A name alone never gets someone your seat.
 - **Changing device?** ☰ → *Move my seat to another device* copies a personal link. Keep that one to yourself.
+- **The host sets the table settings:** scoring, the practice claim window, computer speed and computer difficulty. That's whoever is in seat 1. If no person is in seat 1, it's the next person round the table. Any player can add or remove computers, deal, or end the game.
 - **Someone dropped out?** If they're gone, or hold everyone up for a minute, any player can hand their seat to a computer. It keeps their tiles and score, and they can take it back.
 - Tables are deleted after 30 days without a move.
 
