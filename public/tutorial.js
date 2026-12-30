@@ -321,6 +321,7 @@
   const film = (list, cam) => list.map(o => rect(o.l * cam.s + cam.x, o.t * cam.s + cam.y, o.r * cam.s + cam.x, o.b * cam.s + cam.y));
   // Slide what matters against one side of the screen, no smaller than needed, and use the rest.
   function moveTable(area, lit, keep, kinds) {
+    if (!lit.length && !keep.length) return null;
     const all = grow(union([...lit, ...keep]), RING - EDGE);
     for (let s = 1; s >= 0.4; s -= 0.06) {
       let best = null;
@@ -543,8 +544,10 @@
   }
   // Tab goes round the callout and whatever this step lets them press.
   function tab(back) {
+    if (mode === 'play' && watch.classList.contains('hidden')) return;
     const list = [...(mode === 'play' ? watch : card).querySelectorAll('a, button')];
     if (mode === 'show' && asks) list.push(...controls().all.filter(el => !el.disabled));
+    if (!list.length) return;
     const i = list.indexOf(document.activeElement);
     list[back ? (i < 1 ? list.length : i) - 1 : (i + 1) % list.length].focus();
   }
@@ -558,7 +561,7 @@
       e.stopImmediatePropagation(); e.preventDefault(); return tab(e.shiftKey);
     }
     if (mode !== 'show') return mine();
-    if (enter && borrowed.includes(el)) return mine(() => { el.click(); if (selected !== null) document.querySelector('[data-bar="go"]').focus(); });
+    if (enter && borrowed.includes(el)) return mine(() => { el.click(); if (selected !== null) document.querySelector('[data-bar="go"]')?.focus(); });
     if (enter && el.closest?.('a, button')) return mine(); // it presses whatever has the focus
     if (!want) {
       if (enter || e.key === 'ArrowRight') return mine(at < last ? press.next : null);

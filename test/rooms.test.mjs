@@ -247,6 +247,16 @@ describe('rooms', { concurrency: true }, () => {
     await alice.close(); await bob.close();
   });
 
+  test('table settings clamp out-of-range numbers and reject invalid ones', async () => {
+    const alice = await open(await newRoom());
+    await alice.join('Alice');
+    await alice.post('settings', { base: 0, taiValue: 0, claimSecs: 0 });
+    await alice.until(v => v.settings.base === 0 && v.settings.taiValue === 1 && v.settings.claimSecs === 2);
+    await alice.post('settings', { base: 'bad', taiValue: null, claimSecs: '' });
+    await alice.until(v => v.settings.base === 0 && v.settings.taiValue === 1 && v.settings.claimSecs === 4);
+    await alice.close();
+  });
+
   test('time to claim runs out by itself, and the host sets how long it is', async () => {
     const alice = await open(await newRoom());
     await alice.join('Alice', 3); // the dealer is seat 1, so a computer discards first

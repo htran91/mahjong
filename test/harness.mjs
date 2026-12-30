@@ -31,6 +31,7 @@ export class Server {
     throw new Error(`wrangler dev did not start:\n${output}`);
   }
   async stop() {
+    if (!this.child || this.child.exitCode !== null || this.child.signalCode !== null) return;
     const exited = new Promise(r => this.child.once('exit', r));
     if (process.platform === 'win32') execFileSync('taskkill', ['/pid', String(this.child.pid), '/t', '/f'], { stdio: 'ignore' });
     else process.kill(-this.child.pid);
@@ -62,6 +63,7 @@ class Client {
       if (m.view) { this.view = m.view; return; }
       if (m.gone) { this.gone = m.gone; return; }
       const { resolve, reject } = this.waiting.get(m.re);
+      this.waiting.delete(m.re);
       m.error ? reject(new Error(m.error)) : resolve(m.data);
     };
     this.ready = new Promise(r => { this.ws.onopen = r; }).then(() => this.post('hello', { token })).then(() => this.until(v => v)).then(() => this);

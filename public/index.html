@@ -804,7 +804,6 @@ const WIND_CH = ['東','南','西','北'];
 const WIND_NAMES = ['East','South','West','North'];
 const SUIT_NAMES = ['Characters','Dots','Bamboo'];
 const DRAGON_NAMES = ['Red Dragon','Green Dragon','White Dragon'];
-const FLOWER_CH = ['春','夏','秋','冬','梅','蘭','菊','竹'];
 const FLOWER_NAMES = ['Spring','Summer','Autumn','Winter','Plum','Orchid','Chrysanthemum','Bamboo'];
 
 const typeOf = id => (id < 136 ? id >> 2 : 34 + (id - 136));
@@ -993,6 +992,7 @@ function post(path, body = {}) {
 const act = (type, extra = {}) => post('action', { type, claim: S.hand?.claim?.id, ...extra }).catch(err => {
   if (type === 'nextHand') return; // someone else dealt it first
   if (type === 'pass' && /^Too late/.test(err.message)) return; // time ran out, which is a pass anyway
+  if (type === 'discard' && S?.hand && S.you !== null) renderGame(); // sync the hand after selected was cleared
   toast(err.message);
 });
 
@@ -1102,8 +1102,8 @@ function renderLobby() {
   if (seated) $('settings-grid').innerHTML = settingsHtml() + (isHost() ? '' : `<p class="note">Only the host, ${esc(seatName(S.host))}, can change these.</p>`);
 
   $('seats-note').classList.toggle('hidden', playing);
-  $('lobby-cta').innerHTML = !seated ? '' : playing
-    ? `<button class="btn primary" data-goto-game>Back to the table</button>`
+  $('lobby-err').textContent = '';
+  $('lobby-cta').innerHTML = !seated ? ''
     : isHost() ? `<button class="btn primary" data-start>Deal · 開始</button>`
     : `<p class="wait">${v.online[v.host] ? `Waiting for <b>${esc(seatName(v.host))}</b> to start the game`
       : 'The host is away. Replace them to pass the role on.'}</p>`;
@@ -1431,7 +1431,6 @@ function fit() {
   document.body.classList.toggle('hand-rows', rows > 1);
   root.setProperty('--hw', hw + 'px');
   root.setProperty('--myw', myw + 'px');
-  document.body.classList.toggle('show-ix', hw >= 34);
 
   // Opponent meld tiles on phones: two sets of three side by side on a seat card.
   if (L !== 'desk') {
@@ -1597,34 +1596,33 @@ $('hand').addEventListener('click', e => {
 document.addEventListener('click', e => {
   Sound.unlock();
   const t = e.target;
-  const barBtn = t.closest('[data-bar]');
+  const q = sel => t.closest(sel);
+  if (!q('#menu') && !q('#menu-btn')) $('menu').classList.add('hidden');
+  const barBtn = q('[data-bar]');
   if (barBtn) return barPress(barBtn.dataset.bar);
-  if (t.closest('[data-choose-cancel]')) return cancelChoice();
-  const actBtn = t.closest('[data-act]');
+  if (q('[data-choose-cancel]')) return cancelChoice();
+  const actBtn = q('[data-act]');
   if (actBtn) {
     const type = actBtn.dataset.act;
-    if (type === 'discard') return discardSelected();
     if (type === 'kong') return act('kong', { tile: Number(actBtn.dataset.tile) });
     if (type === 'chow') return act('chow', { start: Number(actBtn.dataset.start) });
     return act(type);
   }
   const fail = err => toast(err.message);
-  const lv = t.closest('.seg[data-seat] button');
+  const lv = q('.seg[data-seat] button');
   if (lv) return post('seat', { seat: Number(lv.parentElement.dataset.seat), level: lv.dataset.level }).catch(fail);
-  const sp = t.closest('[data-speed] button');
+  const sp = q('[data-speed] button');
   if (sp) return post('settings', { botSpeed: sp.dataset.sp }).catch(fail);
-  const step = t.closest('.stepper button');
+  const step = q('.stepper button');
   if (step) {
     const key = step.parentElement.dataset.setting;
     return post('settings', { [key]: S.settings[key] + Number(step.dataset.d) }).catch(fail);
   }
-  const q = sel => t.closest(sel);
   if (q('[data-sit]')) return join(Number(q('[data-sit]').dataset.sit));
   if (q('[data-start]')) return post('start').catch(err => ($('lobby-err').textContent = err.message));
   if (q('[data-leave]')) return leave();
   if (q('[data-replace]')) return replaceSeat(Number(q('[data-replace]').dataset.replace));
   if (q('[data-reclaim]')) return post('reclaim').catch(fail);
-  if (q('[data-goto-game]')) return render();
   if (q('[data-dismiss-result]')) { resultDismissed = true; return renderGame(); }
   const seatCard = q('.seat[data-seat]');
   if (seatCard) return renderDetail(Number(seatCard.dataset.seat));
@@ -1633,7 +1631,6 @@ document.addEventListener('click', e => {
   const close = q('[data-close]');
   if (close) $(close.dataset.close).classList.add('hidden');
   if (t.classList.contains('overlay') && t.id !== 'result') t.classList.add('hidden');
-  if (!q('#menu') && !q('#menu-btn')) $('menu').classList.add('hidden');
 });
 
 async function join(seat) {
@@ -1698,22 +1695,24 @@ $('lobby-reset').addEventListener('click', resetTable);
 // Claim keys only work in the desktop layout.
 addEventListener('keydown', e => {
   if (e.target.matches('input')) return;
-  if (!S || !S.hand || S.you === null) return;
-  const a = S.actions;
-  const click = sel => { const b = document.querySelector(`#actions ${sel}`) || document.querySelector(`#result:not(.hidden) ${sel}`); if (b) { b.click(); e.preventDefault(); } };
+  const open = ['menu', 'rules', 'detail', 'table-sheet'].find(id => !$(id).classList.contains('hidden'));
   if (e.key === 'Escape') {
-    const open = ['rules', 'detail', 'table-sheet'].find(id => !$(id).classList.contains('hidden'));
     if (open) return $(open).classList.add('hidden');
+    if (!S || !S.hand || S.you === null) return;
     if (choosing) return cancelChoice();
-    if (a.pass) return click('[data-act=pass], [data-bar=pass]');
+    if (S.actions.pass) { const b = document.querySelector('#actions [data-bar=pass]'); if (b) { b.click(); e.preventDefault(); } return; }
     if (selected !== null) { selected = null; renderGame(); }
     return;
   }
+  if (!S || !S.hand || S.you === null) return;
+  if (open && !(open === 'detail' && S.actions.pass)) return; // time to claim is short, so an enlarged pile doesn't get in the way
+  const a = S.actions;
+  const click = sel => { const b = document.querySelector(`#actions ${sel}`) || document.querySelector(`#result:not(.hidden) ${sel}`); if (b) { b.click(); e.preventDefault(); } };
   if (layout() !== 'desk') return;
   if (e.key === 'Tab') { e.preventDefault(); if (a.pass) click('[data-bar=pass]'); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
-  // With the chi/kong chooser open: 1–3 pick an option, the same key again picks the first.
+  // With the chi/kong chooser open: 1–4 pick an option, the same key again picks the first.
   if (choosing && /^[1-9]$/.test(k)) return click(`.choices [data-act]:nth-child(${k})`);
   if (choosing && k === (choosing === 'chow' ? 'c' : 'k')) return click('.choices [data-act]');
   const bar = { h: 'hu', w: 'hu', p: 'pung', k: 'kong', c: 'chi' }[k];
@@ -1744,6 +1743,7 @@ syncMenu();
 addEventListener('hashchange', () => { if (/^#seat=/.test(location.hash)) location.reload(); }); // a "move my seat" link opened in this tab
 
 function showHome(message = '') {
+  document.title = 'Mahjong';
   const last = store.get('mj-last-room', null);
   $('last-table').classList.toggle('hidden', !last);
   if (last) { $('last-link').href = `/r/${last}`; $('last-link').textContent = `Go back to ${last}`; }

@@ -36,7 +36,10 @@ const sendAway = (ws, why) => {
   ws.close(GONE, why);
 };
 
-const clampInt = (x, lo, hi, fallback) => Math.max(lo, Math.min(hi, Math.round(Number(x) || fallback)));
+const clampInt = (x, lo, hi, fallback) => {
+  const n = (x === null || x === '') ? NaN : Number(x);
+  return Math.max(lo, Math.min(hi, Math.round(Number.isFinite(n) ? n : fallback)));
+};
 
 export class Room extends DurableObject {
   constructor(ctx, env) {
@@ -218,7 +221,9 @@ export class Room extends DurableObject {
 
   note(seat, text) {
     const h = this.table.hand;
-    if (h) h.log.push({ n: ++h.seq, seat, kind: 'info', text });
+    if (!h) return;
+    h.log.push({ n: ++h.seq, seat, kind: 'info', text });
+    if (h.log.length > 80) h.log.shift();
   }
 
   // ── Requests ──────────────────────────────────────────────────────────────
@@ -288,14 +293,20 @@ export class Room extends DurableObject {
         if (t.hand) throw new Error('A game is already in progress');
         for (const s of t.seats) s.score = 0;
         Object.assign(t, { dealer: 0, streak: 0, dealerTurns: 0, handNumber: 0, history: [], waitSince: Date.now() });
+        this.rush = false;
+        this.calledAt = 0;
         E.startHand(t);
         return;
       // End the game for everyone, keep the seats.
       case 'lobby':
         t.hand = null;
+        this.rush = false;
+        this.calledAt = 0;
         return;
       case 'reset':
         this.table = this.newTable();
+        this.rush = false;
+        this.calledAt = 0;
         return;
 
       case 'action':
