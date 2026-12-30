@@ -109,6 +109,7 @@ test('canceling Chi releases the timer without forfeiting other calls or extendi
   E.act(t, 0, { type: 'discard', tile: 8 });
   h.claim.deadline = 12345;
   E.act(t, 1, { type: 'hold', claim: 8 });
+  E.act(t, 1, { type: 'hold', claim: 8 }); // a double tap
   assert.equal(E.available(t, 1).holding, true);
   E.act(t, 1, { type: 'release', claim: 8 });
   assert.equal(E.available(t, 1).holding, false);

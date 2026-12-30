@@ -300,12 +300,6 @@ export class Room extends DurableObject {
     }
   }
 
-  checkName(name) {
-    if (this.findSeat(p => p.kind === 'human' && p.name.toLowerCase() === name.toLowerCase()) !== null) {
-      throw new Error(`${name} is already at this table. If that's you, use the browser you joined with, or have a friend replace you with a computer and then take that seat over.`);
-    }
-  }
-
   // { name, seat? }: take over from a computer player, keeping its hand and score.
   // With no seat given, prefer the one a computer is holding for this person,
   // then one that nobody is due back to.
@@ -315,12 +309,15 @@ export class Room extends DurableObject {
     const name = String(body.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 20);
     if (!name) throw new Error('Enter a name');
     if (this.seatOf(hello.token) !== null) throw new Error('You already have a seat');
-    this.checkName(name);
+    const sameName = p => p?.name.toLowerCase() === name.toLowerCase();
+    if (this.findSeat(p => p.kind === 'human' && sameName(p)) !== null) {
+      throw new Error(`${name} is already at this table. If that's you, use the browser you joined with, or have a friend replace you with a computer and then take that seat over.`);
+    }
     let seat = body.seat ?? null;
     if (seat === null) {
       seat = [
         p => p.was?.token === hello.token,
-        p => p.was?.name.toLowerCase() === name.toLowerCase(),
+        p => sameName(p.was),
         p => p.kind === 'bot' && !p.was,
         p => p.kind === 'bot',
       ].map(test => seats.findIndex(test)).find(s => s >= 0);
@@ -328,6 +325,9 @@ export class Room extends DurableObject {
     }
     if (!Number.isInteger(seat) || seat < 0 || seat > 3) throw new Error('Bad seat');
     if (seats[seat].kind === 'human') throw new Error('That seat is taken');
+    // Names stay unique without ever keeping someone out of the seat held for them.
+    const held = this.findSeat(p => sameName(p.was));
+    if (held !== null && held !== seat) throw new Error(`Seat ${held + 1} is being kept for ${name}. Take that one, or use another name.`);
 
     const token = crypto.randomUUID();
     seats[seat] = { kind: 'human', name, token, score: seats[seat].score };
@@ -342,7 +342,6 @@ export class Room extends DurableObject {
     const seat = this.reclaimable(token);
     if (seat === null) throw new Error('Someone else has taken that seat');
     const { was, score } = this.table.seats[seat];
-    this.checkName(was.name);
     this.table.seats[seat] = { kind: 'human', name: was.name, token: was.token, score };
     this.table.waitSince = Date.now();
     this.note(seat, `${was.name} is back`);
