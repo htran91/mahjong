@@ -1,3 +1,6 @@
 # Live table save: holds every player's hand and seat tokens.
 data/
 node_modules/
+# Wrangler's local tables and build cache
+.wrangler/
+.dev.vars
