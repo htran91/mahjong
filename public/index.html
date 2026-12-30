@@ -13,12 +13,14 @@
 <meta property="og:description" content="You're invited to a private Taiwanese 16-tile mahjong table.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Silkscreen:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Jersey+20&family=Silkscreen:wght@700&display=swap">
 <link rel="preload" as="image" href="/tiles/spritesheet@4x.png">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🀄</text></svg>">
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
+  /* Stands in for Jersey 20 while it loads, or if it can't: scaled down to the same width, so buttons still fit. */
+  @font-face { font-family: 'Px Fallback'; font-weight: 100 900; size-adjust: 80%; src: local('Arial Bold'), local('Arial-BoldMT'), local('Roboto Bold'), local('Roboto-Bold'), local('Arial'), local('Roboto'); }
   :root {
     /* Palette taken from the pixel tile art (generate_mahjong_tiles.py). */
     --felt:      #23664f;
@@ -37,10 +39,12 @@
     --panel:     #173f33;
     --panel-2:   #1d4c3e;
     --sheet:     #143a2f;
+    /* Pixel type is for things you glance at or press, never below 17px: Jersey 20 has
+       small lowercase but clear digits. Everything you read is in the system font, 13px and up. */
+    --logo: 'Silkscreen',monospace;
+    --px: 'Jersey 20','Px Fallback','DotGothic16',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
     --cjk: 'DotGothic16','Noto Sans CJK TC','Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;
-    --px: 'Silkscreen','DotGothic16',monospace;           /* pixel display font: labels, numbers, buttons */
-    --body: 'DotGothic16',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
-    --read: -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',sans-serif; /* long paragraphs */
+    --body: -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue','PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif;
     /* Pixel border: four hard offsets leave the corners notched, like the tiles. */
     --pxb: 0 -2px 0 0 var(--ink), 0 2px 0 0 var(--ink), -2px 0 0 0 var(--ink), 2px 0 0 0 var(--ink);
     --pxb-gold: 0 -2px 0 0 var(--gold), 0 2px 0 0 var(--gold), -2px 0 0 0 var(--gold), 2px 0 0 0 var(--gold);
@@ -56,6 +60,7 @@
     --safe-t: env(safe-area-inset-top, 0px);
   }
 
+  html { color-scheme: dark; scrollbar-color: #3f7a66 transparent; }
   html, body { height: 100%; }
   body {
     background-color: var(--felt-deep);
@@ -68,7 +73,8 @@
     overscroll-behavior: none;
     overflow: hidden;
   }
-  button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; touch-action: manipulation; }
+  :focus-visible { outline: 3px solid #fff2c4; outline-offset: 2px; }
   input { font: inherit; color: inherit; }
   .hidden { display: none !important; }
 
@@ -96,6 +102,7 @@
   @keyframes pop { from { transform: translateY(-40%); opacity: 0; } to { transform: none; opacity: 1; } }
   @keyframes pulse { 50% { box-shadow: 0 -3px 0 0 #fff2c4, 0 3px 0 0 #fff2c4, -3px 0 0 0 #fff2c4, 3px 0 0 0 #fff2c4; } }
 
+  .tile.tappable::before { content: ''; position: absolute; inset: -12px; } /* easier to hit on a phone */
   .tile.tappable { cursor: pointer; animation: beckon 1s steps(2, jump-none) infinite; box-shadow: 0 -2px 0 0 #82bae8, 0 2px 0 0 #82bae8, -2px 0 0 0 #82bae8, 2px 0 0 0 #82bae8; }
   @keyframes beckon { 50% { transform: translateY(-12%); } }
   .timer { width: min(240px, 60vw); height: 6px; background: rgba(0,0,0,0.35); overflow: hidden; box-shadow: var(--pxb); }
@@ -110,7 +117,7 @@
   .hand .tile { --w: var(--hw); cursor: pointer; transition: transform 0.1s steps(2); touch-action: manipulation; }
   .hand .tile.fresh { margin-left: calc(var(--hw) * 0.42); }
   .hand .tile.selected { transform: translateY(calc(var(--hw) * -0.36)); box-shadow: var(--pxb-gold), 0 10px 0 0 rgba(0,0,0,0.3); }
-  .hand .tile.tp::after { content: ''; position: absolute; left: 50%; bottom: calc(var(--w) * -0.3); width: 6px; height: 6px; margin-left: -3px; background: var(--gold); box-shadow: 0 0 0 2px var(--ink); }
+  .hand .tile.tp::after { content: ''; position: absolute; left: 50%; bottom: -10px; width: 6px; height: 6px; margin-left: -3px; background: var(--gold); box-shadow: 0 0 0 2px var(--ink); }
   .hand.idle .tile { cursor: default; }
   @media (hover: hover) {
     .hand.can .tile:not(.selected):hover { transform: translateY(calc(var(--hw) * -0.14)); }
@@ -119,44 +126,45 @@
   /* ── Common bits ───────────────────────────────────────────────── */
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-    min-height: 46px; padding: 0 18px; border-radius: 12px;
-    font-weight: 680; font-size: 0.96rem; letter-spacing: 0.01em;
+    min-height: 46px; padding: 6px 16px;
+    font-size: 1.25rem; line-height: 1.05; text-align: center; text-wrap: balance; overflow-wrap: break-word;
     background: rgba(255,255,255,0.08); border: 1px solid var(--line);
-    transition: transform 0.08s, filter 0.15s;
-    white-space: nowrap;
+    max-width: calc(100% - 4px); /* with margin, stays inside its container; long labels wrap */
   }
   .btn:active { transform: translateY(1px) scale(0.98); }
   .btn:disabled { opacity: 0.45; cursor: default; }
   .btn.primary { background: linear-gradient(180deg, #f3c869, var(--gold-deep)); color: #2a1c03; border-color: transparent; box-shadow: 0 3px 0 #8a6219; }
   .btn.win { background: linear-gradient(180deg, #ef6a5b, #b52e27); color: #fff; border-color: transparent; box-shadow: 0 3px 0 #7c1d18; animation: glow 1.4s ease-in-out infinite; }
   .btn.ghost { background: rgba(0,0,0,0.25); }
-  .btn.small { min-height: 34px; padding: 0 12px; font-size: 0.85rem; border-radius: 9px; }
+  .btn.small { min-height: 40px; padding: 4px 12px; font-size: 1.125rem; }
   .btn .tile { --w: 18px; }
   .btn .cj { font-family: var(--cjk); font-weight: 800; }
-  .btn .key { font-size: 0.68rem; font-weight: 700; opacity: 0.55; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 2px; display: none; }
-  @media (hover: hover) and (min-width: 960px) { .btn .key { display: inline; } }
+  .btn .key { font: 600 0.8125rem var(--body); border: 1px solid currentColor; padding: 1px 5px; margin-left: 2px; display: none; }
+  @media (hover: hover) and (min-width: 900px) { .btn .key { display: inline; } }
   @keyframes glow { 50% { box-shadow: 0 3px 0 #7c1d18, 0 0 18px rgba(239,106,91,0.8); } }
-  .icon-btn { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-size: 1.05rem; background: rgba(0,0,0,0.25); border: 1px solid var(--line); text-decoration: none; color: var(--text); flex-shrink: 0; }
-  .chip { padding: 4px 10px; border-radius: 999px; background: rgba(0,0,0,0.25); border: 1px solid var(--line); white-space: nowrap; font-size: 0.78rem; color: var(--muted); }
-  .chip b { color: var(--text); font-weight: 680; }
+  .icon-btn { width: 40px; height: 40px; display: grid; place-items: center; font-size: 1.15rem; text-decoration: none; color: var(--text); flex-shrink: 0; }
+  .chip { padding: 5px 9px; white-space: nowrap; font-size: 0.875rem; line-height: 1.3; color: var(--muted); }
+  .chip b { color: var(--text); }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: #5d7269; flex-shrink: 0; display: inline-block; }
   .dot.on { background: #5be39b; box-shadow: 0 0 6px #5be39b; }
-  .wind { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: rgba(255,255,255,0.1); font-family: var(--cjk); font-weight: 700; font-size: 0.85rem; flex-shrink: 0; }
+  .wind { display: inline-grid; place-items: center; width: 22px; height: 22px; font-size: 0.95rem; flex-shrink: 0; }
   .wind.dealer { background: var(--red); color: #fff; }
-  .lvl { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.06em; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
-  .lvl.easy { color: #9fe0b5; border-color: rgba(159,224,181,0.35); }
-  .lvl.normal { color: #a9c8f5; border-color: rgba(169,200,245,0.35); }
-  .lvl.hard { color: #f5a99f; border-color: rgba(245,169,159,0.4); }
+  .lvl { font-size: 0.8125rem; line-height: 1.3; padding: 1px 6px; color: var(--muted); white-space: nowrap; text-transform: capitalize; flex-shrink: 0; }
+  .lvl.easy { color: #9fe0b5; }
+  .lvl.normal { color: #a9c8f5; }
+  .lvl.hard { color: #f5a99f; }
+  .lvl.host { color: var(--gold); }
   .seg { display: inline-flex; background: rgba(0,0,0,0.3); border: 1px solid var(--line); border-radius: 9px; padding: 2px; }
-  .seg button { padding: 6px 10px; border-radius: 7px; font-size: 0.8rem; font-weight: 600; color: var(--muted); min-height: 32px; }
+  .seg button { padding: 6px 12px; font-size: 0.9375rem; color: var(--muted); min-height: 40px; }
   .seg button.on { background: rgba(255,255,255,0.14); color: var(--text); }
   .seg button.on[data-level=easy] { background: rgba(159,224,181,0.2); color: #c9f2d6; }
   .seg button.on[data-level=normal] { background: rgba(169,200,245,0.2); color: #d5e5fb; }
   .seg button.on[data-level=hard] { background: rgba(245,169,159,0.22); color: #fbd3cd; }
+  .sc { font-size: 1.125rem; }
   .sc.pos { color: #8fe3ad; } .sc.neg { color: #f4a196; }
 
   /* ── Lobby ─────────────────────────────────────────────────────── */
-  #lobby { height: 100%; overflow-y: auto; padding: calc(var(--safe-t) + 20px) 16px calc(var(--safe-b) + 24px); -webkit-user-select: text; user-select: text; }
+  #lobby { height: 100%; overflow-y: auto; scroll-padding-bottom: 110px; padding: calc(var(--safe-t) + 20px) 16px 0; -webkit-user-select: text; user-select: text; }
   .lobby-card { max-width: 620px; margin: 0 auto; }
   .lobby-head { text-align: center; margin-bottom: 20px; }
   .lobby-tiles { display: flex; justify-content: center; gap: 6px; margin-bottom: 14px; }
@@ -164,48 +172,67 @@
   .lobby-tiles .tile:nth-child(1) { transform: rotate(-9deg) translateY(5px); }
   .lobby-tiles .tile:nth-child(4) { transform: rotate(9deg) translateY(5px); }
   .lobby-head h1 { font-size: 1.75rem; letter-spacing: 0.01em; }
-  .lobby-head p { color: var(--muted); font-size: 0.92rem; margin-top: 4px; }
+  .lobby-head p { color: var(--muted); font-size: 0.95rem; margin-top: 4px; }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 14px; backdrop-filter: blur(6px); }
-  .panel h2 { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 12px; font-weight: 700; }
+  .panel h2 { margin-bottom: 12px; }
   .name-row { display: flex; gap: 8px; }
-  .name-row input { flex: 1; min-width: 0; padding: 12px 14px; border-radius: 11px; border: 1px solid var(--line); background: rgba(0,0,0,0.28); color: var(--text); font-size: 1rem; outline: none; }
+  .name-row input { flex: 1; min-width: 0; padding: 12px 14px; color: var(--text); font-size: 1rem; outline: none; }
   .name-row input:focus { border-color: var(--gold); }
   .seat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .slot { border-radius: 13px; border: 1px dashed var(--line); padding: 12px; display: flex; flex-direction: column; gap: 9px; min-height: 112px; min-width: 0; }
+  .slot { padding: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; }
+  .slot-id { flex: 1 1 auto; max-width: 100%; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
   .slot.filled { border-style: solid; background: rgba(255,255,255,0.035); }
-  .slot.me { border-color: rgba(236,185,79,0.55); background: rgba(236,185,79,0.06); }
-  .slot-top { display: flex; align-items: center; gap: 7px; font-size: 0.78rem; color: var(--muted); }
-  .slot-name { font-size: 1.02rem; font-weight: 700; display: flex; align-items: center; gap: 7px; min-height: 26px; overflow: hidden; }
+  .slot.mine { border-color: rgba(236,185,79,0.55); background: rgba(236,185,79,0.06); }
+  .slot-top { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 7px; font-size: 0.875rem; color: var(--muted); }
+  .slot-name { font-size: 1.0625rem; font-weight: 600; display: flex; align-items: center; gap: 7px; min-height: 26px; }
+  .slot-name .nm, .bot-row .nm, .standings .nm { min-width: 0; overflow-wrap: anywhere; }
   .slot-name.open { color: var(--muted); font-weight: 500; }
-  .slot-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: auto; }
-  .slot .seg button { padding: 5px 7px; font-size: 0.74rem; min-height: 30px; }
+  .slot-actions { display: flex; gap: 6px; align-items: center; min-height: 44px; }
+  .slot .seg button { padding: 5px 8px; font-size: 0.875rem; min-width: 44px; }
+  .slot .remove { width: 40px; height: 40px; font-size: 1rem; color: var(--muted); }
+  .slot .remove:hover { color: var(--text); }
   .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
-  .field label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 6px; }
+  .field label { display: block; font-size: 0.9375rem; color: var(--muted); margin-bottom: 6px; }
+  .field b { font-size: 1.0625rem; }
+  .settings-grid .note, .field.wide { grid-column: 1 / -1; }
   .stepper { display: inline-flex; align-items: center; background: rgba(0,0,0,0.3); border: 1px solid var(--line); border-radius: 10px; }
-  .stepper button { width: 40px; height: 40px; font-size: 1.1rem; }
-  .stepper span { min-width: 34px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .lobby-cta { display: flex; gap: 10px; flex-wrap: wrap; }
-  .lobby-cta .btn { flex: 1; min-width: 160px; min-height: 52px; }
-  .err { color: #ffb4a8; font-size: 0.85rem; min-height: 1.2em; margin-top: 8px; }
-  .lobby-foot { text-align: center; margin-top: 6px; }
-  .lobby-foot a, .lobby-foot button { color: var(--muted); font-size: 0.82rem; text-decoration: underline; margin: 0 8px; }
-  .note { font-size: 0.82rem; color: var(--muted); line-height: 1.45; }
-  .note a { color: var(--gold); }
+  .stepper button { width: 42px; height: 42px; font-size: 1.25rem; }
+  .stepper span { min-width: 40px; text-align: center; font-size: 1.375rem; }
+  .lobby-cta { display: flex; gap: 6px; }
+  .lobby-cta .btn { flex: 1; min-height: 52px; }
+  #lobby-cta { position: sticky; bottom: 0; z-index: 2; padding: 12px 0 calc(16px + var(--safe-b)); background: linear-gradient(180deg, transparent, var(--felt-deep) 12px); }
+  #lobby-cta:empty { display: none; }
+  .err { color: #ffb4a8; font-size: 0.9375rem; line-height: 1.4; margin-top: 10px; }
+  .err:empty { display: none; }
+  .lobby-foot { text-align: center; padding: 6px 0 calc(var(--safe-b) + 14px); }
+  .lobby-foot a, .lobby-foot button { display: inline-block; color: var(--muted); font-size: 0.9375rem; text-decoration: underline; padding: 10px 12px; min-height: 40px; }
+  .note { font-size: 0.9375rem; color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
+  .note a { color: var(--gold); display: inline-block; padding: 10px 8px; }
   .panel .note + .lobby-cta, .panel .name-row + .note { margin-top: 12px; }
-  @media (max-width: 400px) { .slot .seg button { padding: 5px 5px; font-size: 0.7rem; } .slot { padding: 10px; } }
+  @media (max-height: 540px) { .lobby-tiles { display: none; } .lobby-head { margin-bottom: 12px; } }
+  @media (max-width: 540px) {
+    .lobby-cta .btn { padding: 6px 10px; }
+    .seat-grid { grid-template-columns: 1fr; }
+    .slot { padding: 8px 10px; }
+    .panel { padding: 14px 12px; }
+    #invite-panel .name-row { flex-wrap: wrap; } /* the whole link stays visible */
+    #invite-panel .name-row input { flex-basis: 100%; font-size: 0.9375rem; padding-inline: 10px; }
+    #invite-panel .name-row .btn { flex: 1; }
+  }
 
   /* ── Game shell ────────────────────────────────────────────────── */
   #game {
     height: 100dvh;
     display: flex; flex-direction: column;
-    max-width: 1320px; margin: 0 auto;
+    max-width: 1600px; margin: 0 auto;
     padding: calc(var(--safe-t) + 6px) max(8px, env(safe-area-inset-right)) calc(var(--safe-b) + 6px) max(8px, env(safe-area-inset-left));
     gap: 6px;
   }
   .topbar { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-  .chips { flex: 1; display: flex; gap: 5px; overflow: hidden; min-width: 0; }
-  .L-port .chips .opt { display: none; }  /* phones: drop the less important chips/words so the rest fit */
-  .L-port .chip { padding: 4px 8px; }
+  .chips { flex: 1; display: flex; flex-wrap: wrap; gap: 5px; height: 34px; overflow: hidden; min-width: 0; } /* a chip that doesn't fit wraps out of sight whole, never cut in half */
+  .L-port .chips .opt, .L-land .chips .opt { display: none; }
+  .L-port .topbar .wide, .L-land .topbar .wide { display: none; } /* on phones, Home and Sound live in the menu */
+  .L-port .topbar .icon-btn { width: 44px; height: 40px; }
 
   .board {
     flex: 1; min-height: 0;
@@ -228,14 +255,20 @@
   .seat.waiting { border-color: rgba(169,200,245,0.6); }
   .seat-head { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .seat-line { display: flex; align-items: center; gap: 5px; min-width: 0; }
-  .seat-line .nm { font-weight: 700; font-size: 0.84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .seat-line .sc { margin-left: auto; font-weight: 750; font-size: 0.84rem; font-variant-numeric: tabular-nums; }
-  .seat-meta { display: flex; align-items: center; gap: 4px 8px; font-size: 0.72rem; color: var(--muted); flex-wrap: wrap; }
-  .seat-meta .sc { font-weight: 750; font-size: 0.8rem; font-variant-numeric: tabular-nums; color: var(--text); }
+  .seat-line .nm { font-weight: 600; font-size: 0.9375rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .seat-meta { display: flex; align-items: center; gap: 2px 8px; font-size: 0.875rem; line-height: 1.2; color: var(--muted); flex-wrap: wrap; }
+  .seat-meta .sc { font-size: 1.125rem; color: var(--text); }
   .seat-meta .sc.pos { color: #8fe3ad; } .seat-meta .sc.neg { color: #f4a196; }
   .seat-meta .cnt { display: inline-flex; align-items: center; gap: 3px; }
   .mini-back { display: inline-block; width: 7px; height: 10px; border-radius: 2px; background: var(--back); box-shadow: 0 1px 0 #e6dbbd; }
   .seat-meta .lvl { margin-left: auto; }
+  .seat-meta .away { color: #f4b183; }
+  .L-port .seat { padding: 6px 5px; }
+  .L-port .seat-line { gap: 4px; }
+  .L-port .seat-line .wind { width: 18px; height: 18px; font-size: 0.9375rem; }
+  .L-port .seat-line .nm { font-size: clamp(13px, 3.7vw, 17px); }
+  @media (max-width: 374px) { .L-port .seat { padding: 6px 3px; } .L-port .seat-line { gap: 3px; } .L-port .seat-line .wind { width: 17px; height: 17px; } .L-port .seat-line .nm { letter-spacing: -0.02em; } }
+  .L-port .seat-meta .lvl, .L-port .seat-melds .flowers, .L-land #seat-top .flowers { display: none; } /* tap the card for these */
   .seat-melds { display: flex; flex-wrap: wrap; gap: 3px; align-items: flex-end; }
   .seat-melds:empty { display: none; }
   .seat-melds .tile { --w: var(--mw); }
@@ -257,6 +290,7 @@
     overflow: hidden;
   }
   .pond { display: grid; gap: calc(var(--pw) * 0.14) 2px; align-content: start; justify-content: center; min-height: 0; }
+  .pond { cursor: pointer; }
   .pond .tile { --w: var(--pw); }
   #pond-left, #pond-right { grid-template-columns: repeat(var(--side-cols), var(--pw)); align-content: center; }
   #pond-top, #pond-bottom { grid-template-columns: repeat(var(--mid-cols), var(--pw)); }
@@ -282,8 +316,14 @@
     display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 3;
     animation: rise 0.2s ease-out; max-width: 92%;
   }
-  .callout .who { font-size: 0.82rem; color: var(--muted); }
-  .callout .what { font-weight: 700; font-size: 0.95rem; }
+  .callout .who { font-size: 0.9375rem; color: var(--muted); overflow-wrap: anywhere; }
+  .callout .what { font-size: 1.375rem; line-height: 1; }
+  .felt { container-type: size; }
+  @container (max-height: 230px) { /* short felt: tile beside the text */
+    .callout { display: grid; grid-template-columns: auto auto; gap: 2px 12px; padding: 8px 14px; text-align: left; justify-items: start; width: max-content; }
+    .callout .tile.big { --w: 40px; grid-area: 1 / 1 / 3; align-self: center; }
+    .callout .who { align-self: end; } .callout .what { align-self: start; }
+  }
   @keyframes rise { from { opacity: 0; transform: translate(-50%, -44%); } }
 
   /* Call bubbles (碰 / 吃 / 槓 / 花 / 胡) */
@@ -291,28 +331,30 @@
     position: fixed; z-index: 30;
     transform: translate(-50%, -50%);
     background: linear-gradient(180deg, #fff6df, #f1d9a2); color: #6a1a12;
-    font-weight: 800; font-size: 1.1rem; padding: 6px 14px; border-radius: 999px;
+    font-size: 1.375rem; padding: 6px 14px;
     box-shadow: 0 8px 22px rgba(0,0,0,0.45); white-space: nowrap; pointer-events: none;
     animation: bub 1.5s ease forwards;
   }
   .bubble .cj { font-family: var(--cjk); font-size: 1.3rem; margin-right: 4px; }
-  .bubble.win { background: linear-gradient(180deg, #ff7b6b, #c0322a); color: #fff; font-size: 1.3rem; }
-  .bubble.flower { background: linear-gradient(180deg, #ffe1f0, #f2b3d1); color: #6b1747; font-size: 0.92rem; }
+  .bubble.win { background: linear-gradient(180deg, #ff7b6b, #c0322a); color: #fff; font-size: 1.6rem; }
+  .bubble.flower { background: linear-gradient(180deg, #ffe1f0, #f2b3d1); color: #6b1747; font-size: 1.2rem; }
   @keyframes bub { 0% { opacity: 0; transform: translate(-50%, -30%) scale(0.6); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); } 20% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -85%); } }
 
   /* Me */
   .me { flex-shrink: 0; position: relative; display: flex; flex-direction: column; gap: 2px; }
-  .me-head { display: flex; align-items: center; gap: 7px; font-size: 0.85rem; min-height: 26px; position: relative; padding: 0 2px; }
-  .me-head .nm { font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .me-head { display: flex; align-items: center; gap: 7px; font-size: 0.9375rem; min-height: 28px; min-width: 0; position: relative; padding: 0 2px; }
+  .me-head .nm { font-weight: 600; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .me-head.turn .nm { color: var(--gold); }
-  .me-head .sc { font-weight: 750; font-variant-numeric: tabular-nums; }
+  .me-head .sc { font-size: 1.25rem; }
   .me-head .spacer { flex: 1; }
-  .me-head .flowers .tile { --w: 15px; }
-  .waits { display: inline-flex; align-items: center; gap: 3px; font-size: 0.75rem; color: var(--gold); padding: 2px 6px 2px 8px; border-radius: 999px; background: rgba(236,185,79,0.1); border: 1px solid rgba(236,185,79,0.3); flex-shrink: 0; font-family: var(--cjk); font-weight: 700; }
-  .waits .tile { --w: 15px; }
+  .me-head .flowers { flex-shrink: 0; }
+  .me-head .fl-count { display: none; color: var(--muted); }
+  .me-head .flowers .tile { --w: 16px; }
+  .waits { display: inline-flex; align-items: center; gap: 3px; font-size: 1rem; color: var(--gold); padding: 2px 6px 2px 8px; border-radius: 999px; background: rgba(236,185,79,0.1); border: 1px solid rgba(236,185,79,0.3); flex-shrink: 0; font-family: var(--cjk); font-weight: 700; }
+  .waits .tile { --w: 17px; }
   .me-row {
     display: flex; align-items: flex-end; justify-content: center; gap: calc(var(--hw) * 0.3);
-    padding-top: calc(var(--hw) * 0.42); padding-bottom: calc(var(--hw) * 0.14);
+    padding-top: calc(var(--hw) * 0.42); padding-bottom: 12px; /* room for the hint dots */
     min-height: calc(var(--hw) * 1.36 + var(--hw) * 0.56);
   }
   .my-melds { display: flex; gap: calc(var(--hw) * 0.12); align-items: flex-end; flex-shrink: 0; }
@@ -327,7 +369,7 @@
   .hand-rows .hand .tile.fresh { margin-left: calc(var(--hw) * 0.12); }
   .hand-rows .me-row .brk { flex-basis: 100%; height: 0; }
   .dock { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-  .status { font-size: 0.86rem; color: var(--muted); text-align: center; min-height: 1.3em; display: flex; align-items: center; gap: 6px; justify-content: center; flex-wrap: wrap; line-height: 1.3; padding: 0 6px; }
+  .status { font-size: 0.9375rem; color: var(--muted); text-align: center; min-height: 1.4em; overflow-wrap: anywhere; display: flex; align-items: center; gap: 6px; justify-content: center; flex-wrap: wrap; line-height: 1.3; padding: 0 6px; }
   .status b { color: var(--text); }
   .status.mine { color: var(--text); }
   .status .tile { --w: 16px; vertical-align: middle; }
@@ -337,73 +379,103 @@
         and a fixed action bar below that never moves. ───────────────── */
   .L-port .dock { display: contents; }
   .L-port .me-head { order: 0; }
-  .L-port .status { order: 1; min-height: 2.7em; }
+  .L-port .status { order: 1; }
   .L-port .me-row { order: 2; flex-wrap: wrap; align-content: flex-end; row-gap: calc(var(--hw) * 0.23); min-height: 0; padding-top: calc(var(--hw) * 0.36); }
+  .L-port .bar { gap: clamp(4px, 2vw, 8px); }
   .L-port .actions { order: 3; flex-direction: column; flex-wrap: nowrap; gap: 6px; min-height: 0; margin-top: 4px; }
   .L-port .my-melds { flex-basis: 100%; justify-content: center; margin-bottom: calc(var(--hw) * 0.2); }
   .bar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.55fr); gap: 6px; width: 100%; }
   .bar button {
-    min-height: 50px; padding: 3px 2px; border-radius: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-    font-size: 0.72rem; font-weight: 700; color: var(--text); background: rgba(255,255,255,0.07); border: 1px solid var(--line);
-    transition: transform 0.08s, opacity 0.15s, background 0.15s;
+    min-height: 52px; padding: 3px 1px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    font-size: 1.125rem; line-height: 1; color: var(--text);
   }
   .bar button:active:not(:disabled) { transform: translateY(1px) scale(0.97); }
-  .bar .cj { font-family: var(--cjk); font-size: 1.2rem; font-weight: 800; line-height: 1.1; }
-  .bar button:disabled { opacity: 0.32; }
+  .bar .cj { font-family: var(--cjk); font-size: 1.25rem; line-height: 1.1; }
+  .bar button:disabled { opacity: 0.5; cursor: default; }
   .bar button.on { background: linear-gradient(180deg, #f3c869, var(--gold-deep)); color: #2a1c03; border-color: transparent; box-shadow: 0 3px 0 #8a6219; }
   .bar button.win.on { background: linear-gradient(180deg, #ef6a5b, #b52e27); color: #fff; box-shadow: 0 3px 0 #7c1d18; animation: glow 1.4s ease-in-out infinite; }
-  .bar button.go { flex-direction: row; gap: 6px; font-size: 0.95rem; }
   .bar button.go:not(:disabled) { background: linear-gradient(180deg, #f3c869, var(--gold-deep)); color: #2a1c03; border-color: transparent; box-shadow: 0 3px 0 #8a6219; }
   .bar button.go .tile { --w: 18px; }
   .choices { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
-  .choices .btn { min-height: 40px; padding: 0 10px; }
+  .choices .btn { min-height: 44px; padding: 4px 12px; }
+  .choices .btn .tile { --w: 22px; }
+  @media (max-width: 385px) { .choices { gap: 3px; } .choices .btn { padding: 4px 5px; min-width: 40px; } .choices .btn .tile { --w: 20px; } }
+  @media (max-width: 350px) { .choices .btn .tile { --w: 19px; } .choices .btn { padding: 4px 4px; } }
   .bar .kb { display: none; }
+  .stuck { display: flex; gap: 6px; justify-content: center; align-items: center; min-height: 56px; } .L-desk .stuck { min-height: 64px; } .L-land .stuck { min-height: 42px; }
   /* Desktop: the same fixed bar, narrower, with keyboard hints. */
   .L-desk .actions { flex-direction: column; flex-wrap: nowrap; align-items: center; gap: 8px; min-height: 0; width: 100%; }
   .L-desk .bar { max-width: 660px; }
-  .L-desk .bar button { min-height: 58px; position: relative; }
-  .L-desk .bar .kb { display: block; position: absolute; top: 4px; right: 5px; font-family: var(--px); font-size: 0.55rem; opacity: 0.55; line-height: 1; }
+  .L-desk .bar button { min-height: 60px; position: relative; font-size: 1.25rem; }
+  .L-desk .bar .kb { display: block; position: absolute; top: 4px; right: 6px; font: 600 0.8125rem/1 var(--body); }
   .L-desk .bar button.go .tile { --w: 20px; }
 
-  /* ── Desktop ───────────────────────────────────────────────────── */
-  @media (min-width: 960px) and (min-height: 640px) {
+  /* ── Desktop ───────────────────────────────────────────────────────
+     Starts at 541px tall because a 1366×768 laptop has only about 600px left
+     inside the browser. Keep in step with layout() in the script. */
+  @media (min-width: 900px) and (min-height: 541px), (min-width: 760px) and (min-height: 541px) and (orientation: landscape) {
     #game { padding-left: 18px; padding-right: 18px; gap: 10px; }
     :root { --mw: 24px; }
-    .board { grid-template-columns: 220px minmax(0, 1fr) 220px; grid-template-rows: auto minmax(0, 1fr); grid-template-areas: ". st ." "sl felt sr"; gap: 10px; }
+    .board { grid-template-columns: clamp(160px, 17vw, 270px) minmax(0, 1fr) clamp(160px, 17vw, 270px); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: ". st ." "sl felt sr"; gap: 10px; }
     #seat-top { flex-direction: row; align-items: center; gap: 16px; padding: 9px 14px; }
     #seat-top .seat-head { width: 190px; flex-shrink: 0; }
-    #seat-top .backs { display: flex; }
+    #seat-top .seat-melds { flex: 1; }
     #seat-left, #seat-right { align-self: center; }
     #seat-left .backs, #seat-right .backs { display: flex; flex-wrap: wrap; }
     .seat { padding: 10px 12px; gap: 8px; }
-    .seat-line .nm { font-size: 1rem; }
-    .seat-meta { font-size: 0.8rem; } .seat-meta .sc { font-size: 0.9rem; }
-    .chip { font-size: 0.85rem; padding: 5px 12px; }
+    .seat-line .nm { font-size: 1.0625rem; }
+    .seat-meta { font-size: 0.9375rem; } .seat-meta .sc { font-size: 1.3rem; }
+    .chips { height: 36px; } .chip { font-size: 0.9375rem; padding: 5px 12px; }
     .felt { padding: 14px; gap: 8px 10px; border-radius: 22px; }
-    .me-head { font-size: 0.95rem; }
-    .status { font-size: 0.95rem; }
+    .me-head { font-size: 1.0625rem; } .me-head .sc { font-size: 1.4rem; }
+    .status { font-size: 1.0625rem; }
+    .btn { font-size: 1.375rem; } .btn.small { font-size: 1.25rem; }
   }
 
-  /* ── Phone landscape ───────────────────────────────────────────── */
+  @media (min-width: 1500px) and (min-height: 800px) { :root { --mw: 30px; } .L-desk .bar { max-width: 760px; } }
+  @media (min-width: 1160px) and (min-height: 541px) { #seat-top .backs { display: flex; } } /* narrower windows show just the count */
+
+  /* ── Phone landscape ───────────────────────────────────────────────
+     Height is the scarce thing: the status shares the top bar, and the action
+     bar shares a line with my name. Options to choose from pop up over the felt. */
   @media (orientation: landscape) and (max-height: 540px) {
-    #game { gap: 4px; padding-top: calc(var(--safe-t) + 4px); padding-bottom: calc(var(--safe-b) + 2px); }
-    .topbar .icon-btn { width: 32px; height: 32px; font-size: 0.95rem; }
-    .chip { padding: 2px 8px; font-size: 0.72rem; }
-    .board { grid-template-columns: minmax(124px, 18%) minmax(0, 1fr) minmax(124px, 18%); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "sl st sr" "sl felt sr"; gap: 4px; }
-    #seat-top { flex-direction: row; align-items: center; padding: 4px 8px; gap: 10px; }
-    #seat-top .seat-head { flex-direction: row; align-items: center; gap: 10px; flex-shrink: 0; }
-    #seat-top .seat-melds { flex-wrap: nowrap; overflow: hidden; }
-    .seat { padding: 5px 7px; gap: 4px; }
-    .felt { padding: 4px; gap: 3px 4px; border-radius: 12px; }
-    .me-head { min-height: 20px; font-size: 0.78rem; }
-    .me-row { padding-top: calc(var(--hw) * 0.3); }
-    .dock { position: absolute; right: 4px; bottom: calc(100% + 6px); z-index: 5; pointer-events: none; width: clamp(150px, calc(18% - 4px), 230px); align-items: stretch; justify-content: flex-end; }
-    .dock > * { pointer-events: auto; }
-    .status { background: rgba(5,22,16,0.92); border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; font-size: 0.74rem; }
-    .status:empty { display: none; }
-    .status .btn { white-space: normal; width: 100%; padding: 4px 6px; font-size: 0.7rem; line-height: 1.2; }
-    .actions { min-height: 0; flex-direction: column; gap: 5px; }
-    .actions .btn { min-height: 38px; padding: 0 10px; width: 100%; box-shadow: 0 6px 16px rgba(0,0,0,0.45); }
+    #game { gap: 3px; padding-top: calc(var(--safe-t) + 3px); padding-bottom: calc(var(--safe-b) + 2px); }
+    .topbar .icon-btn { width: 44px; height: 36px; }
+    .topbar .chips { padding-right: 45vw; box-sizing: border-box; height: 32px; }
+    .chip { padding: 4px 8px; font-size: 0.8125rem; }
+    .board { grid-template-columns: minmax(118px, 17%) minmax(0, 1fr) minmax(118px, 17%); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "sl st sr" "sl felt sr"; gap: 3px; }
+    #seat-top { flex-direction: row; align-items: center; padding: 2px 8px; gap: 10px; }
+    #seat-top .seat-head { flex-direction: row; align-items: center; gap: 10px; flex: 0 1 auto; }
+    #seat-top .seat-meta { flex-wrap: nowrap; }
+    #seat-top .seat-melds { flex: 1 0 auto; flex-wrap: nowrap; }
+    .seat { padding: 5px 6px; gap: 3px; }
+    .seat-meta { font-size: 0.8125rem; } .seat-line .nm { font-size: 0.875rem; }
+    .felt { padding: 4px; gap: 2px 4px; }
+    .turn-ind { width: 22px; }
+    .hand .tile.selected { transform: translateY(calc(var(--hw) * -0.18)); }
+    .me { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; }
+    .dock { display: contents; }
+    .me-head { grid-area: 1 / 1; font-size: 0.875rem; }
+    .me-row { grid-area: 2 / 1 / 3 / 3; padding-top: calc(var(--hw) * 0.2); min-height: 0; padding-bottom: 10px; }
+    .actions { grid-area: 1 / 2; min-height: 0; position: relative; }
+    .bar { display: flex; gap: 6px; width: auto; }
+    .bar button { flex-direction: row; min-height: 38px; padding: 0 7px; gap: 4px; }
+    .bar .cj { font-size: 1.05rem; }
+    .bar button.go { min-width: 92px; }
+    .choices { position: absolute; right: 0; bottom: calc(100% + 6px); flex-wrap: nowrap; padding: 6px; background: var(--sheet); box-shadow: var(--pxb-gold); z-index: 5; }
+    .choices .btn { white-space: nowrap; }
+    .status { position: fixed; top: calc(var(--safe-t) + 3px); right: calc(max(8px, env(safe-area-inset-right)) + 54px); width: 43vw; height: 38px; min-height: 0; font-size: 0.875rem; line-height: 1.2; justify-content: flex-end; text-align: right; align-content: center; gap: 3px 6px; }
+  }
+  .L-land:has(.choices) .callout { display: none; } /* the options cover it, and show the same tile */
+  @media (orientation: landscape) and (max-height: 540px) and (max-width: 740px) {
+    .me-head .nm, .me-head .flowers { display: none; }
+    .me-head .fl-count { display: inline; }
+    .bar { gap: 5px; } .bar button { padding: 0 4px; }
+    .bar button.go { min-width: 84px; }
+  }
+  @media (orientation: landscape) and (max-height: 540px) and (max-width: 600px) {
+    .bar button { padding: 0 6px; min-width: 42px; } .bar button > .cj { display: none; }
+    .waits { font-size: 0.9375rem; padding-inline: 4px; } .waits .tile { --w: 14px; }
   }
 
   /* ── Overlays & sheets ─────────────────────────────────────────── */
@@ -419,67 +491,67 @@
     width: 100%; max-width: 640px; max-height: calc(100dvh - 28px); overflow-y: auto;
     background: linear-gradient(180deg, #17493a, #0f3529);
     border: 1px solid var(--line); border-radius: 20px;
-    padding: 20px 18px 18px;
+    padding: 20px 18px 0; scroll-padding-bottom: 140px;
     box-shadow: 0 24px 60px rgba(0,0,0,0.5);
     -webkit-user-select: text; user-select: text;
   }
   @media (max-width: 600px) {
     .overlay { align-items: flex-end; padding: 0; }
-    .sheet { border-radius: 20px 20px 0 0; max-height: 92dvh; padding-bottom: calc(18px + var(--safe-b)); animation: slide 0.22s ease-out; }
+    .sheet { border-radius: 20px 20px 0 0; max-height: 92dvh; animation: slide 0.22s ease-out; }
   }
   @keyframes slide { from { transform: translateY(40px); opacity: 0.4; } }
-  .sheet h2 { font-size: 1.35rem; text-align: center; }
-  .sheet .lede { text-align: center; color: var(--muted); margin: 5px 0 14px; font-size: 0.9rem; display: flex; justify-content: center; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .sheet h3 { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin: 18px 0 8px; font-weight: 700; }
+  .sheet h2 { font-size: 1.75rem; line-height: 1.05; text-align: center; overflow-wrap: anywhere; }
+  .sheet .lede { text-align: center; color: var(--muted); margin: 5px 0 14px; font-size: 1rem; display: flex; justify-content: center; align-items: center; gap: 6px; flex-wrap: wrap; overflow-wrap: anywhere; }
+  .sheet .lede .sc { font-size: 1.25rem; }
+  .sheet h3 { font-size: 1.25rem; line-height: 1.1; color: var(--muted); margin: 18px 0 8px; }
   .sheet .row { display: flex; gap: 5px; flex-wrap: wrap; align-items: flex-end; }
   .sheet .row .meld, .sheet .row .flowers { flex-wrap: wrap; }
   .sheet .tile.md { --w: min(34px, calc((100vw - 64px) / 18)); }
   .sheet .tile.sm { --w: min(26px, calc((100vw - 64px) / 19)); }
   #detail-sheet .tile.md { --w: min(34px, calc((100vw - 64px) / 10)); }
   .tai-list { list-style: none; border-top: 1px solid var(--line); }
-  .tai-list li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 2px; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
-  .tai-list li.total { font-weight: 780; color: var(--gold); }
-  .tai-list li.sub { color: var(--muted); font-size: 0.84rem; }
-  .standings { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 16px; font-size: 0.92rem; align-items: center; }
-  .standings .d { font-weight: 750; text-align: right; font-variant-numeric: tabular-nums; }
-  .standings .t { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
-  .sheet-actions { display: flex; gap: 8px; justify-content: center; margin-top: 18px; flex-wrap: wrap; position: sticky; bottom: -18px; padding: 10px 0 2px; background: linear-gradient(180deg, transparent, #0f3529 30%); }
-  .sheet-actions .btn { min-width: 140px; }
-  details summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; margin-top: 14px; }
+  .tai-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 7px 2px; border-bottom: 1px solid var(--line); font-size: 1rem; overflow-wrap: anywhere; }
+  .tai-list li span:last-child { flex-shrink: 0; font-size: 1.25rem; line-height: 1; }
+  .tai-list li.total { font-weight: 700; color: var(--gold); }
+  .tai-list li.sub { color: var(--muted); font-size: 0.9375rem; }
+  .standings { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 16px; font-size: 1rem; align-items: center; }
+  .standings .d { text-align: right; font-size: 1.25rem; }
+  .standings .t { text-align: right; font-size: 1.25rem; color: var(--muted); }
+  .sheet-actions { display: flex; gap: 8px; justify-content: center; margin-top: 18px; flex-wrap: wrap; position: sticky; bottom: 0; margin-inline: -18px; padding: 12px 14px calc(14px + var(--safe-b)); z-index: 1; }
+  .sheet-actions .btn { flex: 0 1 auto; min-width: min(140px, 44%); }
+  @media (max-height: 540px) { .sheet { padding-top: 12px; } .sheet-actions { margin-top: 10px; padding-block: 6px 10px; } }
+  details summary { cursor: pointer; color: var(--muted); font-size: 1rem; margin-top: 10px; padding: 9px 0; min-height: 40px; }
   .other-hand { margin-top: 10px; }
-  .other-hand .who { font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
-  .rules p, .rules li { font-size: 0.9rem; line-height: 1.5; color: #dbe6df; }
+  .other-hand .who { font-size: 0.9375rem; color: var(--muted); margin-bottom: 4px; overflow-wrap: anywhere; }
+  .rules p, .rules li { font-size: 1rem; line-height: 1.5; color: #dbe6df; }
   .rules ul { padding-left: 18px; }
-  .rules table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+  .rules table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; line-height: 1.4; }
   .rules td { padding: 6px 2px; border-bottom: 1px solid var(--line); vertical-align: top; }
   .rules td:last-child { text-align: right; color: var(--gold); white-space: nowrap; font-weight: 650; padding-left: 10px; }
   .bot-rows { display: flex; flex-direction: column; gap: 10px; }
-  .bot-row { display: flex; align-items: center; gap: 10px; justify-content: space-between; flex-wrap: wrap; }
-  .bot-row .who { display: flex; align-items: center; gap: 7px; font-weight: 650; }
+  .bot-row { display: flex; align-items: center; gap: 6px 10px; justify-content: space-between; flex-wrap: wrap; min-height: 44px; }
+  .bot-row .who { display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 1.0625rem; min-width: 0; }
 
-  .menu { position: fixed; z-index: 25; top: calc(var(--safe-t) + 50px); right: max(10px, calc((100vw - 1320px) / 2 + 12px)); background: #0f3529; border: 1px solid var(--line); border-radius: 14px; padding: 6px; display: flex; flex-direction: column; min-width: 240px; box-shadow: 0 16px 40px rgba(0,0,0,0.45); animation: fade 0.12s; max-height: calc(100dvh - 60px); overflow-y: auto; }
-  .menu button, .menu a { text-align: left; padding: 11px 12px; border-radius: 9px; font-size: 0.92rem; color: var(--text); text-decoration: none; display: flex; justify-content: space-between; gap: 10px; }
+  .menu { position: fixed; z-index: 25; top: calc(var(--safe-t) + 50px); right: max(10px, calc((100vw - 1600px) / 2 + 12px)); background: #0f3529; border: 1px solid var(--line); border-radius: 14px; padding: 6px; display: flex; flex-direction: column; min-width: 240px; box-shadow: 0 16px 40px rgba(0,0,0,0.45); animation: fade 0.12s; max-width: calc(100vw - 20px); max-height: calc(100dvh - 60px); overflow-y: auto; }
+  @media (orientation: landscape) and (max-height: 540px) { .menu { display: grid; grid-template-columns: auto auto; column-gap: 8px; top: calc(var(--safe-t) + 44px); max-height: calc(100dvh - 50px); } .menu hr { display: none; } .menu button, .menu a { min-height: 40px; padding-block: 6px; } }
+  .menu button, .menu a { text-align: left; padding: 10px 12px; min-height: 44px; font-size: 1rem; color: var(--text); text-decoration: none; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
   .menu button:hover, .menu a:hover { background: rgba(255,255,255,0.06); }
   .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 6px; }
   .menu .danger { color: #ffb4a8; }
-  .menu .state { color: var(--muted); font-size: 0.82rem; }
+  .menu .state { color: var(--gold); font-size: 0.9375rem; white-space: nowrap; }
 
-  #toast { position: fixed; left: 50%; top: calc(var(--safe-t) + 54px); transform: translateX(-50%) translateY(-6px); background: rgba(0,0,0,0.85); color: #fff; padding: 8px 16px; border-radius: 999px; font-size: 0.86rem; opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; z-index: 40; max-width: calc(100vw - 32px); text-align: center; }
+  #toast { position: fixed; left: 50%; top: calc(var(--safe-t) + 54px); transform: translateX(-50%) translateY(-6px); background: rgba(0,0,0,0.85); color: #fff; padding: 10px 16px; font-size: 1rem; line-height: 1.35; opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; z-index: 40; width: max-content; max-width: min(460px, calc(100vw - 32px)); text-align: center; }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-  .conn { position: fixed; top: 0; left: 0; right: 0; text-align: center; font-size: 0.75rem; padding: calc(var(--safe-t) + 3px) 0 3px; background: #8a3b22; z-index: 50; }
+  .conn { position: fixed; top: calc(var(--safe-t) + 6px); left: 50%; transform: translateX(-50%); font-size: 0.9375rem; padding: 6px 14px; background: #8a3b22; box-shadow: var(--pxb); z-index: 50; pointer-events: none; }
 
   /* ════════ Pixel theme ════════
      Matches the pixel tile art: square corners, 2px notched ink borders
      (--pxb), hard drop shadows, stepped animations and pixel fonts. Kept in
      one block so the look can be tuned in one place. */
-  h1, h2, h3, .btn, .chip, .lvl, .menu button, .menu a, .bar button,
-  .stepper span, .standings .d, .standings .t, .tai-list li span:last-child, .sc, .bubble, .callout .what {
-    font-family: var(--px);
+  h2, h3, .btn, .bar button, .stepper span, .standings .d, .standings .t, .tai-list li span:last-child, .sc, .bubble, .callout .what {
+    font-family: var(--px); font-weight: 400; font-synthesis: none; /* Jersey 20 has one weight */
   }
-  /* Names stay in the narrower DotGothic16 so they fit on phone seat cards. */
-  .seat-line .nm, .me-head .nm, .slot-name { font-family: var(--body); font-weight: 400; letter-spacing: 0.02em; }
-  .lobby-head h1 { font-size: 2.1rem; letter-spacing: 0.04em; color: var(--gold); text-shadow: 0 3px 0 var(--ink); }
-  .rules p, .rules li, .note, .lede, .lobby-head p, details summary { font-family: var(--read); }
+  .lobby-head h1 { font-family: var(--logo); font-size: 2.1rem; letter-spacing: 0.04em; color: var(--gold); text-shadow: 0 3px 0 var(--ink); }
   .sheet h2 { color: var(--gold); text-shadow: 0 2px 0 var(--ink); }
 
   .btn, .icon-btn, .chip, .panel, .seat, .felt, .menu, .sheet, .callout, .bubble, #toast, .seg, .stepper,
@@ -487,32 +559,29 @@
 
   .btn {
     border: 0; background: var(--panel-2); box-shadow: var(--pxb), inset 0 -4px 0 rgba(0,0,0,0.28), var(--drop);
-    font-weight: 700; letter-spacing: 0.02em; margin: 2px; transition: transform 0.06s steps(1);
+    margin: 2px; transition: transform 0.06s steps(1);
   }
   .btn:active:not(:disabled) { transform: translateY(3px); box-shadow: var(--pxb), inset 0 -2px 0 rgba(0,0,0,0.28), 0 3px 0 0 rgba(0,0,0,0.28); }
   .btn.primary { background: var(--gold); color: var(--ink); box-shadow: var(--pxb), inset 0 -4px 0 var(--gold-deep), inset 0 3px 0 #f4cf6e, var(--drop); }
   .btn.win { background: var(--red); color: #fff; box-shadow: var(--pxb), inset 0 -4px 0 var(--red-deep), inset 0 3px 0 #f06c60, var(--drop); animation: blink 1s steps(2, jump-none) infinite; }
   .btn.ghost { background: rgba(0,0,0,0.3); }
-  .btn .key { border-radius: 0; font-family: var(--px); }
   @keyframes blink { 50% { filter: brightness(1.18); } }
   @keyframes glow { 50% { filter: brightness(1.18); } }
   .icon-btn { border: 0; background: var(--panel-2); box-shadow: var(--pxb), inset 0 -3px 0 rgba(0,0,0,0.28); margin: 2px; }
   .icon-btn:active { transform: translateY(2px); }
-  .chip { border: 0; background: rgba(0,0,0,0.32); box-shadow: var(--pxb); margin: 2px; font-size: 0.72rem; }
-  .chip b { font-weight: 700; }
+  .chip { background: rgba(0,0,0,0.32); box-shadow: var(--pxb); margin: 2px; }
   .wind { background: var(--panel-2); box-shadow: 0 0 0 2px var(--ink); font-family: var(--cjk); font-weight: 400; }
   .wind.dealer { background: var(--red); }
-  .lvl { border: 0; box-shadow: 0 0 0 2px var(--ink); background: rgba(0,0,0,0.3); font-size: 0.58rem; }
+  .lvl { border: 0; box-shadow: 0 0 0 2px var(--ink); background: rgba(0,0,0,0.3); }
   .dot { border-radius: 0; }
   .dot.on { background: #6ee39b; box-shadow: 0 0 0 1px var(--ink); }
   .seg { border: 0; background: rgba(0,0,0,0.35); box-shadow: var(--pxb); margin: 2px; }
   .seg button.on { box-shadow: inset 0 -3px 0 rgba(0,0,0,0.25); }
-  .seg button { font-family: var(--body); font-weight: 400; }
   .panel { border: 0; background: var(--panel); box-shadow: var(--pxb), var(--drop); backdrop-filter: none; margin: 2px 2px 18px; }
-  .panel h2 { color: var(--gold); font-size: 0.78rem; }
+  .panel h2 { color: var(--gold); font-size: 1.375rem; line-height: 1.1; }
   .slot { border: 2px dashed rgba(255,255,255,0.18); }
   .slot.filled { border: 0; background: rgba(0,0,0,0.22); box-shadow: var(--pxb); margin: 2px; }
-  .slot.me { background: rgba(222,168,50,0.12); box-shadow: var(--pxb-gold); }
+  .slot.mine { background: rgba(222,168,50,0.12); box-shadow: var(--pxb-gold); }
   .name-row input { border: 0; background: rgba(0,0,0,0.35); box-shadow: var(--pxb); margin: 2px; }
   .name-row input:focus { box-shadow: var(--pxb-gold); }
   .stepper { border: 0; background: rgba(0,0,0,0.35); box-shadow: var(--pxb); margin: 2px; }
@@ -538,31 +607,25 @@
   .turn-ind.on { background: var(--gold); box-shadow: var(--pxb), inset 0 -3px 0 var(--gold-deep); }
   .turn-ind.mine { animation: blink 1s steps(2, jump-none) infinite; }
   .callout { border: 0; background: #12241d; box-shadow: var(--pxb-gold), 0 8px 0 0 rgba(0,0,0,0.35); animation: none; }
-  .callout .who { font-family: var(--body); }
 
   .bubble { background: var(--ivory); color: var(--ink); box-shadow: var(--pxb), 0 5px 0 0 rgba(0,0,0,0.35); padding: 6px 12px; animation-timing-function: steps(10); }
   .bubble .cj { font-family: var(--cjk); }
   .bubble.win { background: var(--red); color: #fff; }
   .bubble.flower { background: #ffccda; color: #7a1d45; }
 
-  .bar button { border: 0; background: var(--panel-2); box-shadow: var(--pxb), inset 0 -4px 0 rgba(0,0,0,0.28); margin: 2px; font-weight: 700; }
+  .bar button { border: 0; background: var(--panel-2); box-shadow: var(--pxb), inset 0 -4px 0 rgba(0,0,0,0.28); margin: 2px; }
   .bar button:active:not(:disabled) { transform: translateY(3px); box-shadow: var(--pxb), inset 0 -2px 0 rgba(0,0,0,0.28); }
   .bar .cj { font-family: var(--cjk); font-weight: 400; }
   .bar button.on, .bar button.go:not(:disabled) { background: var(--gold); color: var(--ink); box-shadow: var(--pxb), inset 0 -4px 0 var(--gold-deep), inset 0 3px 0 #f4cf6e; }
   .bar button.win.on { background: var(--red); color: #fff; box-shadow: var(--pxb), inset 0 -4px 0 var(--red-deep), inset 0 3px 0 #f06c60; animation: blink 1s steps(2, jump-none) infinite; }
   .bar { gap: 8px; }
-  .bar button { font-size: 0.66rem; letter-spacing: 0.02em; }
-  .bar button.go { flex-direction: column; gap: 2px; font-size: 0.7rem; }
 
   .sheet { border: 0; background: var(--sheet); box-shadow: var(--pxb), 0 10px 0 0 rgba(0,0,0,0.35); }
-  .sheet-actions { background: linear-gradient(180deg, transparent, var(--sheet) 30%); }
+  .sheet-actions { background: var(--sheet); border-top: 2px dashed var(--line); }
   .menu { border: 0; background: var(--sheet); box-shadow: var(--pxb), 0 8px 0 0 rgba(0,0,0,0.35); animation: none; }
-  .menu button, .menu a { font-size: 0.82rem; }
   .menu button:hover, .menu a:hover { background: rgba(222,168,50,0.16); }
   .menu hr { border-top: 2px dashed rgba(255,255,255,0.14); }
   #toast { background: var(--ink); box-shadow: 0 -2px 0 0 var(--gold), 0 2px 0 0 var(--gold), -2px 0 0 0 var(--gold), 2px 0 0 0 var(--gold); transition: opacity 0.15s steps(2); }
-  .status { border-radius: 0 !important; }
-  @media (orientation: landscape) and (max-height: 540px) { .status { border: 0; box-shadow: var(--pxb); } }
   .tai-list { border-top: 2px dashed var(--line); }
   .tai-list li { border-bottom: 2px dashed var(--line); }
 
@@ -646,10 +709,10 @@
 <!-- ═════════ Game ═════════ -->
 <section id="game" class="hidden">
   <header class="topbar">
-    <a class="icon-btn" href="/" title="Home">⌂</a>
+    <a class="icon-btn wide" href="/" title="Home" aria-label="Home">⌂</a>
     <div class="chips" id="chips"></div>
-    <button class="icon-btn" id="sound-btn" title="Sound">🔊</button>
-    <button class="icon-btn" id="menu-btn" title="Menu">☰</button>
+    <button class="icon-btn wide" id="sound-btn" title="Sound" aria-label="Sound">🔊</button>
+    <button class="icon-btn" id="menu-btn" title="Menu" aria-label="Menu">☰</button>
   </header>
 
   <div class="board">
@@ -686,6 +749,7 @@
   <button id="m-rules">How to play &amp; tai</button>
   <button id="m-result" class="hidden">Show last result</button>
   <button id="m-hints">Ready-hand hints <span class="state" id="m-hints-state"></span></button>
+  <button id="m-sound">Sound <span class="state" id="m-sound-state"></span></button>
   <button id="m-prompts">Claim prompts <span class="state" id="m-prompts-state"></span></button>
   <hr>
   <button id="m-lobby">End game → lobby</button>
@@ -710,6 +774,7 @@
     <ul>
       <li>You draw automatically. The new tile sits a little apart from the rest.</li>
       <li>Tap a tile to lift it, then press <b>Discard</b> to throw it away. Tap a lifted tile again to put it back, or tap a different tile to switch. With hints on, a gold dot under a tile means discarding it leaves you ready (聽).</li>
+      <li>Tap a player, or any discard pile, to see those tiles enlarged.</li>
       <li>If you hold four alike, you can <b>Kong</b> and draw a replacement from the back of the wall.</li>
     </ul>
     <h3>Claiming a discard</h3>
@@ -964,10 +1029,13 @@ function render(poppedId = null) {
   if (!$('table-sheet').classList.contains('hidden')) renderTableSheet();
 }
 
-const replaceBtn = s => `<button class="btn small" data-replace="${s}">Replace with computer</button>`;
+const isHost = () => S.you !== null && S.you === S.host;
+const hostTag = s => (s === S.host ? ' <span class="lvl host">host</span>' : '');
+const replaceBtn = (s, label = 'Replace with computer') => `<button class="btn small" data-replace="${s}">${label}</button>`;
 
 /* ── Lobby ── */
 function levelSeg(seat, level) {
+  if (!isHost()) return `<span class="lvl ${level}">${level}</span>`;
   return `<div class="seg" data-seat="${seat}">${['easy', 'normal', 'hard'].map(l =>
     `<button data-level="${l}" class="${l === level ? 'on' : ''}">${l[0].toUpperCase() + l.slice(1)}</button>`).join('')}</div>`;
 }
@@ -980,26 +1048,26 @@ function renderLobby() {
   $('seats-title').textContent = playing ? 'Game in progress: take over a computer player to join' : 'Seats';
   $('seat-grid').innerHTML = v.seats.map((p, i) => {
     const wind = playing ? WIND_CH[v.hand.seatWinds[i]] : WIND_CH[i];
-    const top = `<div class="slot-top"><span class="wind ${playing && v.hand.dealer === i ? 'dealer' : ''}">${wind}</span>Seat ${i + 1}${p && p.score ? ` · <span class="sc ${scCls(p.score)}">${fmt(p.score)}</span>` : ''}</div>`;
+    const top = `<div class="slot-top"><span class="wind ${playing && v.hand.dealer === i ? 'dealer' : ''}">${wind}</span>Seat ${i + 1}${p && p.score ? ` · <span class="sc ${scCls(p.score)}">${fmt(p.score)}</span>` : ''}${hostTag(i)}${i === v.you ? ' <span class="lvl">you</span>' : ''}</div>`;
     if (!p) {
-      return `<div class="slot">${top}<div class="slot-name open">Open</div><div class="slot-actions">
+      return `<div class="slot"><div class="slot-id">${top}<div class="slot-name open">Open</div></div><div class="slot-actions">
         ${seated ? `<button class="btn small" data-add-bot="${i}">+ Computer</button>` : `<button class="btn small primary" data-sit="${i}">Sit here</button>`}
       </div></div>`;
     }
     if (p.kind === 'human') {
       const me = i === v.you;
-      return `<div class="slot filled ${me ? 'me' : ''}">${top}<div class="slot-name"><span class="dot ${v.online[i] ? 'on' : ''}"></span>${esc(p.name)}${me ? ' <span class="lvl">you</span>' : ''}</div>
+      return `<div class="slot filled ${me ? 'mine' : ''}"><div class="slot-id">${top}<div class="slot-name"><span class="dot ${v.online[i] ? 'on' : ''}"></span><span class="nm">${esc(p.name)}</span></div></div>
         <div class="slot-actions">${me ? `<button class="btn small ghost" data-leave>Leave seat</button>` : seated && v.replaceable[i] ? replaceBtn(i) : ''}</div></div>`;
     }
-    return `<div class="slot filled">${top}<div class="slot-name">🤖 ${esc(p.name)}</div>${p.playingFor ? `<div class="note">Playing for ${esc(p.playingFor)}</div>` : ''}<div class="slot-actions">
-      ${seated ? levelSeg(i, p.level) + (playing ? '' : ` <button class="btn small ghost" data-open="${i}" title="Remove">✕</button>`)
+    return `<div class="slot filled"><div class="slot-id">${top}<div class="slot-name">🤖 <span class="nm">${esc(p.name)}</span></div>${p.playingFor ? `<div class="note">Playing for ${esc(p.playingFor)}</div>` : ''}</div><div class="slot-actions">
+      ${seated ? levelSeg(i, p.level) + (playing ? '' : `<button class="remove" data-open="${i}" title="Remove" aria-label="Remove ${esc(p.name)}">✕</button>`)
                : v.reclaim === i ? `<button class="btn small primary" data-reclaim>Take my seat back</button>`
                : `<span class="lvl ${p.level}">${p.level}</span> <button class="btn small primary" data-sit="${i}">Take over</button>`}
     </div></div>`;
   }).join('');
 
   $('settings-panel').classList.toggle('hidden', !seated);
-  if (seated) $('settings-grid').innerHTML = settingsHtml();
+  if (seated) $('settings-grid').innerHTML = settingsHtml() + (isHost() ? '' : `<p class="note">Only the host, ${esc(seatName(S.host))}, can change these.</p>`);
 
   const full = v.seats.every(Boolean);
   const open = v.seats.filter(p => !p).length;
@@ -1011,26 +1079,31 @@ function renderLobby() {
 
 function settingsHtml() {
   const st = S.settings;
+  if (!isHost()) { // everyone sees the settings; only the host gets the controls
+    const row = (label, value) => `<div class="field"><label>${label}</label><b>${value}</b></div>`;
+    return row('Base points (底)', st.base) + row('Points per tai (台)', st.taiValue) +
+      row('Practice claim window', `${st.practiceSecs || 4} seconds`) + row('Computer speed', st.botSpeed[0].toUpperCase() + st.botSpeed.slice(1));
+  }
   return `
     <div class="field"><label>Base points (底)</label><div class="stepper" data-setting="base"><button data-d="-1" aria-label="Less">−</button><span>${st.base}</span><button data-d="1" aria-label="More">+</button></div></div>
     <div class="field"><label>Points per tai (台)</label><div class="stepper" data-setting="taiValue"><button data-d="-1" aria-label="Less">−</button><span>${st.taiValue}</span><button data-d="1" aria-label="More">+</button></div></div>
     <div class="field"><label>Practice claim window (sec)</label><div class="stepper" data-setting="practiceSecs"><button data-d="-1" aria-label="Less">−</button><span>${st.practiceSecs || 4}</span><button data-d="1" aria-label="More">+</button></div></div>
-    <div class="field" style="grid-column: 1 / -1"><label>Computer speed</label><div class="seg" data-speed>${['slow', 'normal', 'fast'].map(s =>
+    <div class="field wide"><label>Computer speed</label><div class="seg" data-speed>${['slow', 'normal', 'fast'].map(s =>
       `<button data-sp="${s}" class="${st.botSpeed === s ? 'on' : ''}">${s[0].toUpperCase() + s.slice(1)}</button>`).join('')}</div></div>`;
 }
 
 /* ── Game ── */
 function renderGame(poppedId = null) {
   const v = S, h = v.hand, me = v.you, a = v.actions;
-  document.body.classList.toggle('L-port', layout() === 'port');
-  document.body.classList.toggle('L-desk', layout() === 'desk');
+  const L = layout();
+  for (const x of ['port', 'land', 'desk']) document.body.classList.toggle(`L-${x}`, x === L);
 
   $('chips').innerHTML = `
-    <span class="chip"><b style="font-family:var(--cjk)">${WIND_CH[h.roundWind]}風</b> <span class="opt">round</span></span>
+    <span class="chip" title="Tiles left to draw">Wall <b>${h.wallCount}</b></span>
+    <span class="chip">${L === 'desk' ? '' : '<b>'}${WIND_CH[h.roundWind]}風${L === 'desk' ? ` <b>${WIND_NAMES[h.roundWind]}</b> round` : '</b>'}</span>
     <span class="chip opt">Hand <b>${h.number}</b></span>
-    <span class="chip" title="Tiles left to draw">牆 <b>${h.wallCount}</b></span>
-    ${h.streak ? `<span class="chip">連莊 <b>${h.streak}</b></span>` : ''}
-    <span class="chip">底 <b>${v.settings.base}</b> 台 <b>${v.settings.taiValue}</b></span>`;
+    <span class="chip" title="Each payment is base + tai × points per tai">Base <b>${v.settings.base}</b> Tai <b>${v.settings.taiValue}</b></span>
+    ${h.streak ? `<span class="chip" title="Hands the dealer has kept the deal">Streak <b>${h.streak}</b></span>` : ''}`;
 
   const pending = h.claim ? h.claim.waitingOn : [];
   const activeSeat = h.phase === 'discard' ? h.turn : null;
@@ -1046,10 +1119,9 @@ function renderGame(poppedId = null) {
     const backs = h.phase === 'over' ? '' : Array.from({ length: h.handCounts[s] }, () => backHtml()).join('');
     el.innerHTML = `<div class="seat-head">
         <div class="seat-line"><span class="wind ${h.dealer === s ? 'dealer' : ''}">${WIND_CH[h.seatWinds[s]]}</span>
-          ${p.kind === 'bot' ? '' : `<span class="dot ${v.online[s] ? 'on' : ''}"></span>`}
           <span class="nm">${esc(p.name)}</span></div>
         <div class="seat-meta"><span class="sc ${scCls(p.score)}">${fmt(p.score)}</span><span class="cnt"><i class="mini-back"></i>${h.handCounts[s]}</span>${h.flowers[s].length ? `<span>✿${h.flowers[s].length}</span>` : ''}
-          ${p.kind === 'bot' ? `<span class="lvl ${p.level}">${p.level}</span>` : ''}</div>
+          ${p.kind === 'bot' ? `<span class="lvl ${p.level}">${p.level}</span>` : v.online[s] ? '' : '<span class="away">away</span>'}</div>
       </div>
       <div class="backs">${backs}</div>
       <div class="seat-melds">${melds}</div>`;
@@ -1087,7 +1159,7 @@ function renderGame(poppedId = null) {
   head.className = `me-head ${activeSeat === me ? 'turn' : ''}`;
   head.innerHTML = (`<span class="wind ${h.dealer === me ? 'dealer' : ''}">${WIND_CH[h.seatWinds[me]]}</span>
     <span class="nm">${esc(mine.name)}</span><span class="sc ${scCls(mine.score)}">${fmt(mine.score)}</span>
-    ${flowersHtml(h.flowers[me])}<span class="spacer"></span>
+    ${flowersHtml(h.flowers[me])}${h.flowers[me].length ? `<span class="fl-count">✿${h.flowers[me].length}</span>` : ''}<span class="spacer"></span>
     ${waits ? `<span class="waits" title="Ready: waiting on these tiles">聽 ${waits.map(t => tileHtml(t, '', true)).join('')}</span>` : ''}`);
 
   $('my-melds').innerHTML = h.melds[me].map(m => meldHtml(m)).join('');
@@ -1121,12 +1193,12 @@ function renderGame(poppedId = null) {
   fit();
 }
 
-// Phone portrait: the same six buttons are always there. With claim prompts on,
+// The same six buttons are always there, in every layout. With claim prompts on,
 // calls you can make light up and the rest are disabled. With prompts off
 // (practice) every call stays neutral and pressable, so nothing gives the
 // answer away; pressing one you can't make just says so. Your own self-drawn
 // win / kong still light up, since those aren't claims.
-function renderBar() {
+function renderActions() {
   const a = S.actions, h = S.hand;
   const practice = !!(S.seats[S.you] && S.seats[S.you].practice);
   const reveal = !practice || a.holding;
@@ -1148,7 +1220,13 @@ function renderBar() {
   } else if (choosing === 'kong') {
     choices = a.kongs.map((x, i) => `<button class="btn primary" data-act="kong" data-tile="${x.tile}"><span class="cj">槓</span> ${tileHtml(x.tile, '', true)}<span class="key">${i + 1}</span></button>`).join('');
   }
-  if (choices) choices = `<div class="choices">${choices}<button class="btn ghost" data-choose-cancel>✕<span class="key">Esc</span></button></div>`;
+  if (choices) choices += '<button class="btn ghost" data-choose-cancel aria-label="Cancel">✕<span class="key">Esc</span></button>';
+  if (choices) choices = `<div class="choices">${choices}</div>`;
+  const stuck = stuckSeats();
+  if (stuck.length) {
+    $('actions').innerHTML = `<div class="stuck">${stuck.map(s => replaceBtn(s, stuck.length > 1 ? `Replace ${esc(seatName(s))}` : undefined)).join('')}</div>`;
+    return;
+  }
   $('actions').innerHTML = choices + `<div class="bar">
     ${call('chi', '吃', 'Chi', 'C')}${call('pung', '碰', 'Pung', 'P')}${call('kong', '槓', 'Kong', 'K')}${call('hu', '胡', 'Hu', 'H')}
     <button data-bar="pass" ${a.pass ? '' : 'disabled'}><span class="cj">過</span>Pass${kb('Tab')}</button>
@@ -1178,11 +1256,19 @@ function barPress(key) {
   toast(a.pass ? `Nothing to claim: no ${name} on that tile` : 'Nothing to claim right now');
 }
 
-const stuckOn = s => `<span><b>${esc(seatName(s))}</b> ${S.online[s] ? 'is taking a while.' : 'is away.'}</span> ${replaceBtn(s)}`;
+// People holding up the game whom anyone may now replace. During a claim we can't
+// say who it is waiting for (that would give their tiles away), so it can also be
+// someone who is simply away.
+function stuckSeats() {
+  const { hand: h, you, replaceable, actions: a } = S;
+  if (h.phase === 'over' || a.discard || a.pass) return [];
+  return [0, 1, 2, 3].filter(s => s !== you && replaceable[s] && (h.phase === 'claim' || h.turn === s));
+}
 
 function renderStatus() {
   const v = S, h = v.hand, me = v.you, a = v.actions;
   const pending = h.claim ? h.claim.waitingOn : [];
+  const land = layout() === 'land'; // little room for words there
   let html = '', mine = false;
   if (h.phase === 'over') {
     html = h.result.draw ? 'Draw (流局). The wall is exhausted.' : `<b>${esc(seatName(h.result.winner))}</b> won with ${h.result.tai} tai`;
@@ -1191,54 +1277,32 @@ function renderStatus() {
     const dw = hintsOn && h.hints && h.hints.discardWaits;
     if (selected !== null) {
       const w = dw && dw[typeOf(selected)];
-      html = `<span>Discard <b>${typeName(typeOf(selected))}</b>? Tap it again to keep it.</span>` +
+      html = `<span>Discard <b>${typeName(typeOf(selected))}</b>?${land ? '' : ' Tap it again to keep it.'}</span>` +
         (w ? ` <span style="color:var(--gold)">→ ready on ${w.map(t => tileHtml(t, '', true)).join('')}</span>` : '');
     } else if (a.tsumo) html = '<b style="color:#ffb3a8">Your hand is complete. Declare the win!</b>';
-    else html = dw && Object.keys(dw).length ? 'Your turn. Gold dots mark discards that leave you ready.' : 'Your turn. Choose a tile to discard.';
+    else html = dw && Object.keys(dw).length ? 'Your turn. Discard a gold-dot tile to be ready.' : 'Your turn. Choose a tile to discard.';
   } else if (h.phase === 'discard') {
-    html = v.replaceable[h.turn] ? stuckOn(h.turn) : `${esc(seatName(h.turn))} is choosing…`;
+    html = `${esc(seatName(h.turn))} is choosing…`;
   } else if (h.phase === 'claim' && pending.includes(me) && a.practiceClaim && !a.holding) {
     mine = true;
     const left = h.claim.deadline ? Math.max(0, h.claim.deadline - (Date.now() + clockOffset)) : 0;
     const total = (v.settings.practiceSecs || 4) * 1000;
-    html = `<span>Can you use ${esc(seatName(h.claim.from))}'s discard? ${document.body.classList.contains('L-desk') ? 'Click it or press a call button' : document.body.classList.contains('L-port') ? 'Tap it or a call button' : 'Tap it to claim'}.</span>
+    html = `<span>Can you use this discard?${land ? '' : ` ${layout() === 'desk' ? 'Click' : 'Tap'} it or a call button.`}</span>
       <span class="timer"><i style="animation-duration:${left}ms; --from:${Math.min(1, left / total).toFixed(3)}"></i></span>`;
   } else if (h.phase === 'claim' && pending.includes(me) && choosing === 'chow') {
     mine = true;
-    html = `Which run do you want to reveal?${document.body.classList.contains('L-desk') ? ` Press 1–${S.actions.chows.length}.` : ''}`;
+    html = `Which run do you want to reveal?${layout() === 'desk' ? ` Press 1–${S.actions.chows.length}.` : ''}`;
   } else if (h.phase === 'claim' && pending.includes(me)) {
     mine = true;
     html = h.claim.kind === 'robKong' ? 'Rob the kong to win, or pass' : 'Claim it, or pass';
   } else if (h.phase === 'claim') {
-    // Which players could use the tile is a secret, so only name one who can be replaced.
-    html = [0, 1, 2, 3].filter(s => v.replaceable[s]).map(stuckOn).join('') || 'Waiting for the other players…';
+    html = 'Waiting for the other players…';
   }
+  const stuck = stuckSeats();
+  if (stuck.length) html = stuck.map(s => `<span><b>${esc(seatName(s))}</b> ${v.online[s] ? 'is taking a while.' : 'is away.'}</span>`).join(' ');
   const el = $('status');
   el.className = `status ${mine ? 'mine' : ''}`;
   el.innerHTML = html;
-}
-
-function renderActions() {
-  const a = S.actions, h = S.hand;
-  if (/\bL-(port|desk)\b/.test(document.body.className)) return renderBar(); // fixed call bar (phone portrait and desktop)
-  const k = key => `<span class="key">${key}</span>`;
-  const b = [];
-  if (a.practiceClaim && !a.holding) {
-    $('actions').innerHTML = `<button class="btn ghost" data-act="pass">Skip${k('Tab')}</button>`;
-    return;
-  }
-  if (a.tsumo || a.ron) b.push(`<button class="btn win" data-act="${a.tsumo ? 'tsumo' : 'ron'}"><span class="cj">胡</span> Win${a.tsumo ? ' · 自摸' : ''}${k('H')}</button>`);
-  if (a.kongs) a.kongs.forEach(x => b.push(`<button class="btn" data-act="kong" data-tile="${x.tile}"><span class="cj">槓</span> Kong ${tileHtml(x.tile, '', true)}${k('K')}</button>`));
-  if (a.pung) b.push(`<button class="btn primary" data-act="pung"><span class="cj">碰</span> Pung${k('P')}</button>`);
-  if (a.claimKong) b.push(`<button class="btn primary" data-act="claimKong"><span class="cj">槓</span> Kong${k('K')}</button>`);
-  if (a.chows) {
-    const t = typeOf(h.claim.id);
-    a.chows.forEach((s, i) => b.push(`<button class="btn primary" data-act="chow" data-start="${s}"><span class="cj">吃</span> ${[s, s + 1, s + 2].map(x => tileHtml(x, x === t ? 'claimed' : '', true)).join('')}${i === 0 ? k('C') : ''}</button>`));
-  }
-  if (a.pass) b.push(`<button class="btn ghost" data-act="pass">Pass${k('Tab')}</button>`);
-  if (a.discard && selected !== null) b.push(`<button class="btn primary" data-act="discard">Discard ${tileHtml(selected)}${k('↵')}</button>`);
-  if (a.nextHand) b.push(`<button class="btn primary" data-act="nextHand">Next hand →${k('↵')}</button>`);
-  $('actions').innerHTML = b.join('');
 }
 
 function renderResult() {
@@ -1254,7 +1318,7 @@ function renderResult() {
   const delta = [0, 0, 0, 0];
   if (!r.draw) { delta[r.winner] = r.total; r.payments.forEach(p => { delta[p.seat] = -p.amount; }); }
   const standings = `<div class="standings">${[0, 1, 2, 3].sort((x, y) => v.seats[y].score - v.seats[x].score).map(s => `
-      <div>${esc(v.seats[s].name)}${s === me ? ' <span class="lvl">you</span>' : ''}</div>
+      <div class="nm">${esc(v.seats[s].name)}${s === me ? ' <span class="lvl">you</span>' : ''}</div>
       <div class="d sc ${scCls(delta[s])}">${delta[s] ? fmt(delta[s]) : '·'}</div>
       <div class="t">${fmt(v.seats[s].score)}</div>`).join('')}</div>`;
   const others = [0, 1, 2, 3].filter(s => r.draw || s !== r.winner).map(s =>
@@ -1303,12 +1367,12 @@ function renderDetail(s) {
 function renderTableSheet() {
   const v = S;
   const bots = v.seats.map((p, i) => p && p.kind === 'bot'
-    ? `<div class="bot-row"><span class="who"><span class="wind">${WIND_CH[v.hand ? v.hand.seatWinds[i] : i]}</span>🤖 ${esc(p.name)}</span>${levelSeg(i, p.level)}</div>` : '').join('');
+    ? `<div class="bot-row"><span class="who"><span class="wind">${WIND_CH[v.hand ? v.hand.seatWinds[i] : i]}</span>🤖 <span class="nm">${esc(p.name)}</span></span>${levelSeg(i, p.level)}</div>` : '').join('');
   const people = v.seats.map((p, i) => p && p.kind === 'human' && i !== v.you
-    ? `<div class="bot-row"><span class="who"><span class="wind">${WIND_CH[v.hand ? v.hand.seatWinds[i] : i]}</span><span class="dot ${v.online[i] ? 'on' : ''}"></span>${esc(p.name)}</span>${v.replaceable[i] ? replaceBtn(i) : ''}</div>` : '').join('');
+    ? `<div class="bot-row"><span class="who"><span class="wind">${WIND_CH[v.hand ? v.hand.seatWinds[i] : i]}</span><span class="dot ${v.online[i] ? 'on' : ''}"></span><span class="nm">${esc(p.name)}</span></span>${v.replaceable[i] ? replaceBtn(i) : ''}</div>` : '').join('');
   $('table-sheet-body').innerHTML = `
     <h2>Table settings</h2>
-    <p class="lede">Changes apply right away, even mid-hand.</p>
+    <p class="lede">${isHost() ? 'Changes apply right away, even mid-hand.' : `Only the host${S.host === null ? '' : `, ${esc(seatName(S.host))},`} can change these.`}</p>
     ${people ? `<h3>Friends</h3><div class="bot-rows">${people}</div>` : ''}
     <h3>Computer players</h3>
     <div class="bot-rows">${bots || '<span class="note">No computer players at this table.</span>'}</div>
@@ -1319,7 +1383,7 @@ function renderTableSheet() {
 
 /* ════════════════ Responsive sizing ════════════════ */
 function layout() {
-  if (matchMedia('(min-width: 960px) and (min-height: 640px)').matches) return 'desk';
+  if (matchMedia('(min-width: 900px) and (min-height: 541px), (min-width: 760px) and (min-height: 541px) and (orientation: landscape)').matches) return 'desk';
   if (matchMedia('(orientation: landscape) and (max-height: 540px)').matches) return 'land';
   return 'port';
 }
@@ -1335,11 +1399,11 @@ function fit() {
   const n = h.myTiles.length;
   const meldTiles = h.melds[me].reduce((x, m) => x + (m.hidden ? 4 : m.tiles.length), 0);
   const units = n * 1.05 + (h.lastDraw !== null ? 0.45 : 0) + 0.78 * meldTiles + 0.45 * h.melds[me].length + (meldTiles ? 0.3 : 0);
-  const maxW = L === 'desk' ? Math.min(64, innerHeight * 0.078) : L === 'land' ? Math.min(54, innerHeight * 0.125) : innerWidth >= 700 ? 60 : 56;
+  const maxW = L === 'desk' ? Math.min(82, innerHeight * 0.078) : L === 'land' ? Math.min(54, innerHeight * 0.125) : innerWidth >= 700 ? 60 : 56;
   let hw = clamp(Math.floor((row.clientWidth - 6) / units), 17, maxW);
   row.querySelectorAll('.brk').forEach(el => el.remove());
   let rows = 1, myw = Math.round(hw * 0.74);
-  if (document.body.classList.contains('L-port') !== (L === 'port') || document.body.classList.contains('L-desk') !== (L === 'desk')) return renderGame(); // layout changed
+  if (!document.body.classList.contains(`L-${L}`)) return renderGame(); // layout changed
   if (L === 'port') {
     const width = row.clientWidth - 6;
     // Called sets get their own smaller row above the hand.
@@ -1357,10 +1421,10 @@ function fit() {
   root.setProperty('--myw', myw + 'px');
   document.body.classList.toggle('show-ix', hw >= 34);
 
-  // Opponent meld tiles on phones: about 8.5 across a seat card.
+  // Opponent meld tiles on phones: two sets of three side by side on a seat card.
   if (L !== 'desk') {
     const cw = $('seat-left').clientWidth;
-    root.setProperty('--mw', clamp(Math.floor((cw - 18) / 8.8), 11, 22) + 'px');
+    root.setProperty('--mw', clamp(Math.floor((cw - 27) / 6), 10, 24) + 'px');
   } else root.removeProperty('--mw');
 
   // Ponds: pick column counts from the felt's shape, then the largest tile that fits.
@@ -1370,7 +1434,7 @@ function fit() {
   // then try every column layout and keep the one that allows the biggest tiles.
   const most = Math.max(...h.discards.map(d => d.length));
   const plan = Math.max(16, most + 2);
-  const padW = L === 'desk' ? 48 : 24, padH = L === 'desk' ? 48 : 24;
+  const padW = L === 'desk' ? 48 : 24, padH = L === 'desk' ? 40 : L === 'land' ? 12 : 20;
   let best = { pw: 0, sc: 3, mc: 8 };
   for (let sc = 2; sc <= 7; sc++) {
     for (let mc = Math.max(5, sc + 1); mc <= 16; mc++) {
@@ -1381,7 +1445,7 @@ function fit() {
       if (pw > best.pw + 0.25) best = { pw, sc, mc };
     }
   }
-  const pw = clamp(Math.floor(best.pw), 12, L === 'desk' ? 44 : innerWidth >= 700 ? 42 : 34);
+  const pw = clamp(Math.floor(best.pw), 9, L === 'desk' ? 58 : innerWidth >= 700 ? 42 : 34);
   root.setProperty('--pw', pw + 'px');
   root.setProperty('--side-cols', best.sc);
   root.setProperty('--mid-cols', best.mc);
@@ -1518,6 +1582,8 @@ document.addEventListener('click', e => {
   if (q('[data-dismiss-result]')) { resultDismissed = true; return renderGame(); }
   const seatCard = q('.seat[data-seat]');
   if (seatCard) return renderDetail(Number(seatCard.dataset.seat));
+  const pond = q('.pond'); // tap a discard pile to see it enlarged (not in practice mode, where tapping a discard claims it)
+  if (pond && S?.hand && !S.seats[S.you].practice) return renderDetail(seatAt(POS.indexOf(pond.id.slice(5))));
   const close = q('[data-close]');
   if (close) $(close.dataset.close).classList.add('hidden');
   if (t.classList.contains('overlay') && t.id !== 'result') t.classList.add('hidden');
@@ -1558,10 +1624,12 @@ function syncMenu() {
   $('m-hints-state').textContent = hintsOn ? 'On' : 'Off';
   $('m-prompts-state').textContent = S && S.you !== null && S.seats[S.you] && S.seats[S.you].practice ? 'Off · practice' : 'On';
   $('sound-btn').textContent = Sound.on ? '🔊' : '🔇';
+  $('m-sound-state').textContent = Sound.on ? 'On' : 'Off';
 }
 function toggleSound() { Sound.on = !Sound.on; store.set('mj-sound', Sound.on ? '1' : '0'); Sound.unlock(); syncMenu(); }
 $('menu-btn').addEventListener('click', () => { syncMenu(); $('menu').classList.toggle('hidden'); });
 $('sound-btn').addEventListener('click', toggleSound);
+$('m-sound').addEventListener('click', toggleSound);
 $('m-hints').addEventListener('click', () => { hintsOn = !hintsOn; store.set('mj-hints', hintsOn ? '1' : '0'); syncMenu(); renderGame(); });
 $('m-prompts').addEventListener('click', () => {
   const on = !(S && S.you !== null && S.seats[S.you].practice);

@@ -135,7 +135,7 @@ export class Room extends DurableObject {
     const replaceable = online.map((on, s) => this.isReplaceable(s, on));
     for (const { ws, hello } of clients) {
       const view = E.viewFor(this.table, this.seatOf(hello.token));
-      Object.assign(view, { online, replaceable, reclaim: this.reclaimable(hello.token), serverNow: Date.now() });
+      Object.assign(view, { online, replaceable, host: this.host(), reclaim: this.reclaimable(hello.token), serverNow: Date.now() });
       try { ws.send(JSON.stringify({ view })); } catch { /* closing; it will reconnect */ }
     }
   }
@@ -148,6 +148,10 @@ export class Room extends DurableObject {
   }
 
   seatOf(token) { return token ? this.findSeat(p => p.kind === 'human' && p.token === token) : null; }
+
+  // The host sets the table settings: the person in seat 1, or the next seat
+  // with a person in it when seat 1 has none, so the settings are never stuck.
+  host() { return this.findSeat(p => p.kind === 'human'); }
 
   // The seat a computer is keeping warm for whoever holds this token.
   reclaimable(token) { return token ? this.findSeat(p => p.kind === 'bot' && p.was?.token === token) : null; }
@@ -195,9 +199,14 @@ export class Room extends DurableObject {
       if (!Number.isInteger(body.seat) || body.seat < 0 || body.seat > 3) throw new Error('Bad seat');
       return body.seat;
     };
+    const hostOnly = () => {
+      if (me !== this.host()) throw new Error(`Only the host, ${t.seats[this.host()].name}, can change the table settings`);
+    };
+
+    const botLevel = me === this.host() ? body.level : 'normal'; // for computers being added
 
     switch (path) {
-      // { seat, kind: 'bot'|'open', level }: add, change or remove a computer player
+      // { seat, kind: 'bot'|'open', level }: add or remove a computer player, or (host) set its level
       case 'seat': {
         const s = seatArg(), cur = t.seats[s];
         if (cur?.kind === 'human') throw new Error('A person is sitting there');
@@ -205,12 +214,13 @@ export class Room extends DurableObject {
           if (t.hand) throw new Error('Seats can only be opened between games');
           t.seats[s] = null;
         } else if (cur) {
+          hostOnly();
           if (LEVELS.includes(body.level)) cur.level = body.level;
-        } else t.seats[s] = this.bot(s, body.level);
+        } else t.seats[s] = this.bot(s, botLevel);
         return;
       }
       case 'fill':
-        for (let s = 0; s < 4; s++) if (!t.seats[s]) t.seats[s] = this.bot(s, body.level);
+        for (let s = 0; s < 4; s++) if (!t.seats[s]) t.seats[s] = this.bot(s, botLevel);
         return;
 
       // { seat }: a computer takes over from someone who dropped out or stopped playing
@@ -229,6 +239,7 @@ export class Room extends DurableObject {
         return;
 
       case 'settings': {
+        hostOnly();
         const st = t.settings;
         if (body.base !== undefined) st.base = clampInt(body.base, 0, 1000, 0);
         if (body.taiValue !== undefined) st.taiValue = clampInt(body.taiValue, 1, 1000, 1);

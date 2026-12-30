@@ -67,6 +67,32 @@ describe('rooms', { concurrency: true }, () => {
     await alice.close(); await guest.close();
   });
 
+  test('only the host can change the table settings, and hosting passes on when seat 1 empties', async () => {
+    const code = await newRoom();
+    const bob = await open(code), alice = await open(code);
+    await bob.join('Bob', 1);
+    assert.equal(bob.view.host, 1); // nobody in seat 1 yet
+    await bob.post('settings', { base: 5 });
+    await alice.join('Alice', 0);
+    await bob.until(v => v.host === 0);
+    await bob.post('fill');
+    await assert.rejects(bob.post('settings', { base: 50 }), /Only the host, Alice/);
+    await assert.rejects(bob.post('seat', { seat: 2, kind: 'bot', level: 'hard' }), /Only the host, Alice/);
+    await bob.post('seat', { seat: 3, kind: 'open' }); // nor by swapping the computer for a harder one
+    await bob.post('seat', { seat: 3, kind: 'bot', level: 'hard' });
+    await bob.until(v => v.seats[3]?.level === 'normal');
+    await alice.post('settings', { base: 7 });
+    await alice.post('seat', { seat: 2, kind: 'bot', level: 'hard' });
+    await bob.until(v => v.settings.base === 7 && v.seats[2].level === 'hard');
+    await alice.post('start');
+    await alice.post('leave');
+    await bob.until(v => v.host === 1);
+    await bob.post('settings', { base: 9 });
+    await alice.post('reclaim');
+    await bob.until(v => v.host === 0 && v.settings.base === 9);
+    await alice.close(); await bob.close();
+  });
+
   test('someone who drops out can be replaced, and gets the same hand back', async () => {
     const code = await newRoom();
     const alice = await open(code), bob = await open(code);
