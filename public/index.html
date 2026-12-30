@@ -939,13 +939,15 @@ function onState(v) {
   if (v.serverNow) clockOffset = v.serverNow - Date.now();
   const h = v.hand;
 
-  if (h && h.number !== lastHandNum) { resultDismissed = false; selected = null; lastHandNum = h.number; lastSeq = null; lastDiscardId = null; }
+  if (!h || h.number !== lastHandNum) { resultDismissed = false; selected = null; lastHandNum = h?.number ?? null; lastSeq = null; lastDiscardId = null; }
   const fresh = [];
   if (h && lastSeq !== null) for (const e of h.log) if (e.n > lastSeq) fresh.push(e);
   if (h) lastSeq = h.log.length ? h.log[h.log.length - 1].n : 0;
 
   const claimId = h?.claim?.id ?? null;
   if (claimId !== shownClaim) { shownClaim = claimId; claimShownAt = performance.now(); choosing = null; }
+  if (v.actions.holding) choosing = 'chow'; // restore a paused choice after reconnecting
+  else if (choosing === 'chow') choosing = null;
   const newDiscard = !!(h && h.lastDiscard && h.lastDiscard.id !== lastDiscardId);
   if (newDiscard && !first) Sound.clack();
   if (selected !== null && !(h && v.actions.discard && h.myTiles.includes(selected))) selected = null;
@@ -1160,6 +1162,13 @@ function renderActions() {
     <button data-bar="go" class="go" ${goOk ? '' : 'disabled'}>${go}</button></div>`;
 }
 
+function cancelChoice() {
+  if (choosing === 'chow') act('release');
+  choosing = null;
+  renderStatus();
+  renderActions();
+}
+
 function barPress(key) {
   const a = S.actions;
   if (a.pass && performance.now() - claimShownAt < 300) return; // meant for the tile before this one
@@ -1174,8 +1183,7 @@ function barPress(key) {
   }
   if (key === 'chi' && a.chows) {
     if (a.chows.length === 1) return act('chow', { start: a.chows[0] });
-    // Several runs to pick from: pressing Chi commits to claiming, so stop the
-    // claim timer while the player picks one.
+    // Pause auto-pass while choosing a run.
     if (!a.holding) act('hold');
     choosing = 'chow'; renderStatus(); return renderActions();
   }
@@ -1512,7 +1520,7 @@ document.addEventListener('click', e => {
   const t = e.target;
   const barBtn = t.closest('[data-bar]');
   if (barBtn) return barPress(barBtn.dataset.bar);
-  if (t.closest('[data-choose-cancel]')) { choosing = null; renderStatus(); return renderActions(); }
+  if (t.closest('[data-choose-cancel]')) return cancelChoice();
   const actBtn = t.closest('[data-act]');
   if (actBtn) {
     const type = actBtn.dataset.act;
@@ -1616,7 +1624,7 @@ addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     const open = ['rules', 'detail', 'table-sheet'].find(id => !$(id).classList.contains('hidden'));
     if (open) return $(open).classList.add('hidden');
-    if (choosing) { choosing = null; renderStatus(); return renderActions(); }
+    if (choosing) return cancelChoice();
     if (a.pass) return click('[data-act=pass], [data-bar=pass]');
     if (selected !== null) { selected = null; renderGame(); }
     return;

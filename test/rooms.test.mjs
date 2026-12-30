@@ -196,6 +196,20 @@ describe('rooms', { concurrency: true }, () => {
     for (const c of [alice, bob2, stranger]) await c.close();
   });
 
+  test('nobody can take the name of someone whose seat is being kept, so they can always come back', async () => {
+    const code = await newRoom();
+    const alice = await open(code), bob = await open(code), guest = await open(code);
+    await alice.join('Alice', 0);
+    await bob.join('Bob', 1);
+    await alice.post('start');
+    await bob.post('leave');
+    await assert.rejects(guest.join('BOB', 2), /Seat 2 is being kept for BOB/);
+    await guest.join('Carol', 2);
+    await bob.post('reclaim');
+    await bob.until(v => v.you === 1 && v.seats[1].name === 'Bob');
+    for (const c of [alice, bob, guest]) await c.close();
+  });
+
   test('typing your name on a new device finds the seat being held for you', async () => {
     const code = await newRoom();
     const alice = await open(code), bob = await open(code);

@@ -78,6 +78,46 @@ test('a press that arrives late does not count for the next discard', () => {
   assert.throws(() => E.act(t, seat, { type: 'pung', claim: id }), /Too late/);
 });
 
+test('hard bot discounts the first simulated draw when comparing follow-up draws', () => {
+  const t = people();
+  t.seats[0] = { kind: 'bot', name: 'Mei', level: 'hard', score: 0 };
+  E.startHand(t);
+  const h = t.hand;
+  h.melds[0] = [27, 28, 29].map(tile => ({ kind: 'pung', tile, tiles: [0, 1, 2].map(i => tile * 4 + i) }));
+  h.hands[0] = [7, 12, 36, 24, 27, 14, 10, 69];
+  h.lastDraw = 69;
+  h.discards[1] = [41, 55, 20, 45, 70, 64, 59, 23, 21];
+  assert.deepEqual(B.decideTurn(t, 0), { type: 'discard', tile: 36 });
+});
+
+test('a kong in the winning hand rules out a fifth copy as a second wait', () => {
+  // 2-3 Characters waits for 1 or 4, but all four 1s are already in the kong.
+  const melds = [
+    { kind: 'kong', tile: 0, tiles: [0, 1, 2, 3], concealed: true },
+    ...[9, 12, 18].map(tile => ({ kind: 'chow', tile, tiles: [0, 1, 2].map(i => (tile + i) * 4) })),
+  ];
+  const score = E.analyzeWin([4, 8, 12, 32, 33], melds, [], { winType: 3, selfDrawn: false });
+  assert.deepEqual(score.items, [['Single Wait 獨聽', 1]]);
+});
+
+test('canceling Chi releases the timer without forfeiting other calls or extending the deadline', () => {
+  const t = people();
+  E.startHand(t);
+  const h = t.hand;
+  h.hands[0] = [8];
+  h.hands[1] = [0, 4, 9, 10, 12];
+  E.act(t, 0, { type: 'discard', tile: 8 });
+  h.claim.deadline = 12345;
+  E.act(t, 1, { type: 'hold', claim: 8 });
+  E.act(t, 1, { type: 'hold', claim: 8 }); // a double tap
+  assert.equal(E.available(t, 1).holding, true);
+  E.act(t, 1, { type: 'release', claim: 8 });
+  assert.equal(E.available(t, 1).holding, false);
+  assert.equal(h.claim.deadline, 12345);
+  E.act(t, 1, { type: 'pung', claim: 8 });
+  assert.equal(h.claim.responses[1].type, 'pung');
+});
+
 test('players are not told that their hand is ready', () => {
   const t = people();
   E.startHand(t);
