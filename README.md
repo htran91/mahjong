@@ -12,7 +12,7 @@ Open the site, press **New private table**, and send the link (`/r/k7m2qx`) to y
 - **The host starts games and sets the table settings:** scoring, the time to claim a discard, computer speed and computer difficulty. That's whoever is in seat 1. If no person is in seat 1, it's the next person round the table. Any player can deal the next hand, or end the game.
 - **Watch the discards.** As at a real table, nothing tells you when you can claim one or when your hand is ready. After every discard each person has a few seconds to press Chi, Pung, Kong or Hu, or Pass to move on sooner.
 - **Someone dropped out?** If they're gone, or hold everyone up for a minute, any player can hand their seat to a computer. It keeps their tiles and score, and they can take it back.
-- Tables are deleted after a day without a move.
+- A table closes for good when the last person leaves a game, or after a day without a move. Closing the browser isn't leaving: use ☰ → *Leave my seat*.
 
 ## Run it locally
 

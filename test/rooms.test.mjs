@@ -144,6 +144,29 @@ describe('rooms', { concurrency: true }, () => {
     for (const c of [alice, bob, ...others]) await c.close();
   });
 
+  test('the table closes when the last person leaves a game, but not before', async () => {
+    const code = await newRoom();
+    const alice = await open(code), bob = await open(code), watcher = await open(code);
+    await alice.join('Alice');
+    await alice.post('leave'); // between games: she may just be changing seats
+    await alice.join('Alice', 0);
+    await bob.join('Bob', 1);
+    await alice.post('start');
+    await alice.until(v => v.hand);
+
+    await alice.post('leave');
+    await bob.until(v => v.seats[0].kind === 'bot' && v.host === 1);
+    await alice.post('reclaim'); // still there to come back to
+    await alice.post('leave');
+    await bob.post('leave');
+    for (const c of [alice, bob, watcher]) {
+      const { code: closed, reason } = await c.closed;
+      assert.deepEqual([closed, reason], [4404, 'ended']);
+    }
+    const ws = new WebSocket(`ws://${server.host}/api/rooms/${code}/ws`);
+    assert.equal((await new Promise(r => { ws.onclose = r; })).code, 4404);
+  });
+
   test('someone who drops out can be replaced, and gets the same hand back', async () => {
     const code = await newRoom();
     const alice = await open(code), bob = await open(code);

@@ -754,7 +754,7 @@
     <h3>If someone drops out</h3>
     <p>Refreshing or losing signal keeps your seat: open the table again in the same browser and carry on. If someone is gone, or holds everyone up for a minute, any other player can hand their seat to a computer, which keeps their tiles and score. When they come back they can take the seat over again.</p>
     <h3>Computer players</h3>
-    <p>Computers play every seat that nobody has taken, and anyone who joins takes over from one, even in the middle of a hand. If you leave your seat, a computer takes over from you.</p>
+    <p>Computers play every seat that nobody has taken, and anyone who joins takes over from one, even in the middle of a hand. If you leave your seat, a computer takes over from you. When the last person leaves a game, the table closes.</p>
     <p><b>Easy</b> plays loosely and makes mistakes. <b>Normal</b> builds its hand efficiently. <b>Hard</b> looks ahead, tracks every tile it has seen, and plays defensively when someone looks close to winning.</p>
     <div class="sheet-actions"><button class="btn primary" data-close="rules">Got it</button></div>
   </div>
@@ -877,7 +877,7 @@ function connect() {
   };
   sock.onclose = e => {
     if (sock !== ws) return;
-    if (e.code === 4404) { ws = null; return tableGone(); }
+    if (e.code === 4404) { ws = null; return tableGone(e.reason === 'ended'); }
     disconnect();
     retryTimer = setTimeout(connect, Math.min(15000, 1000 * 2 ** retries++));
   };
@@ -1574,7 +1574,10 @@ const inviteUrl = () => `${location.origin}/r/${room}`;
 const copyInvite = () => copyLink(inviteUrl(), 'Invite link copied');
 
 async function leave() {
-  const msg = S.hand ? 'Leave your seat? A computer takes over your hand and score.' : 'Leave your seat? A computer takes your place.';
+  const last = !S.seats.some((p, s) => s !== S.you && p.kind === 'human');
+  const msg = !S.hand ? 'Leave your seat? A computer takes your place.'
+    : last ? 'Leave the game? You are the last player, so this ends it and closes the table for good.'
+    : 'Leave your seat? A computer takes over your hand and score.';
   if (!confirm(msg)) return;
   await post('leave').catch(err => toast(err.message));
 }
@@ -1661,12 +1664,13 @@ function showHome(message = '') {
   $('lobby').classList.remove('hidden');
   $('home').classList.remove('hidden');
 }
-function tableGone() {
+function tableGone(ended) {
   store.set(tokenKey, null);
   if (store.get('mj-last-room', null) === room) store.set('mj-last-room', null);
   gone = true;
   history.replaceState(null, '', '/');
-  showHome("That table doesn't exist, or nobody has played there for a day. Check the link, or start a new one.");
+  showHome(ended ? 'Everyone has left the game, so that table is closed.'
+    : "That table doesn't exist, or nobody has played there for a day. Check the link, or start a new one.");
 }
 $('create').addEventListener('click', async () => {
   $('create').disabled = true;
