@@ -1,0 +1,106 @@
+/* The tutorial's callouts, loaded only at /tutorial (see tutorial.js).
+   Ivory with ink, like the tiles and the call labels, so the teacher never looks
+   like part of the table. Gold always means "press this", as it does in the game. */
+
+#coach-safe {
+  position: fixed; visibility: hidden; pointer-events: none;
+  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+#coach-dim { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 28; pointer-events: none; }
+#coach-dim > rect { fill: rgba(3, 15, 11, 0.66); }
+
+/* Around what the callout is about; .press is what to press next. */
+.coach-ring { position: fixed; z-index: 31; pointer-events: none; box-shadow: 0 0 0 3px var(--ivory), 0 0 0 5px var(--ink); }
+.coach-ring.press { box-shadow: 0 0 0 4px #ffe23d, 0 0 0 6px var(--ink); animation: coach-press 0.9s steps(2, jump-none) infinite alternate; }
+@keyframes coach-press { to { box-shadow: 0 0 0 5px var(--gold), 0 0 0 8px var(--ink); } }
+
+/* ── The callout ── */
+#coach {
+  position: fixed; left: 0; top: 0; z-index: 32;
+  display: grid; grid-template: "bar bar" auto "title leave" auto "body body" auto "foot foot" auto / minmax(0, 1fr) auto;
+  align-items: center; column-gap: 10px;
+  padding: 0 14px 10px;
+  background: var(--ivory); color: var(--ink); box-shadow: var(--pxb), var(--drop);
+  font-size: 1rem; line-height: 1.4;
+  outline: none; /* it takes the focus so that screen readers read it; its buttons show theirs */
+  animation: coach-in 0.15s steps(3);
+}
+@keyframes coach-in { from { opacity: 0; } }
+/* With reduced motion the page gives everything a tiny transition. The callout is measured the moment its look changes, so it can't have one. */
+#coach, #coach * { transition: none !important; }
+#coach :focus-visible, #coach-watch :focus-visible { outline-color: var(--back-2); }
+
+.coach-bar { grid-area: bar; display: flex; gap: 4px; margin: 0 -14px; }
+.coach-bar i { height: 5px; background: linear-gradient(var(--back), var(--back)) no-repeat 0 0 / var(--done, 0%) 100% #d8cba8; }
+#coach h2 { grid-area: title; font-size: 1.5rem; line-height: 1.05; padding: 8px 0 4px; text-wrap: balance; overflow-wrap: anywhere; }
+.coach-leave { grid-area: leave; align-self: start; display: grid; place-items: center; min-width: 44px; min-height: 44px; margin: 0 -8px -6px 0; padding: 0 8px; font-size: 0.9375rem; color: #5a5044; text-underline-offset: 3px; }
+
+.coach-body { grid-area: body; display: grid; gap: 8px; min-width: 0; }
+.coach-text { overflow-wrap: anywhere; }
+.coach-text p + p, .coach-text p + ul, .coach-text ul + p { margin-top: 6px; }
+.coach-text ul { padding-left: 18px; }
+.coach-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 14px; padding: 8px 8px 7px; margin: 2px; background: var(--felt); color: var(--text); box-shadow: var(--pxb); }
+.coach-tiles figure { display: grid; justify-items: center; gap: 4px; }
+.coach-tiles .run { display: flex; gap: 1px; }
+.coach-tiles .tile { --w: var(--ew, 30px); }
+.coach-tiles figcaption { font-size: 0.875rem; line-height: 1.2; }
+
+/* What to do now. The hint and the reply to a wrong move share one spot, so the callout never changes size. */
+.coach-ask { display: grid; align-items: center; padding: 7px 10px; background: #f3d583; font-weight: 600; }
+.coach-ask > * { grid-area: 1 / 1; visibility: hidden; }
+.coach-ask > .on { visibility: visible; }
+.coach-ask.oops { background: #f6c4b6; color: #6d1220; }
+.coach-ask.shake, .coach-foot .shake { animation: coach-shake 0.3s steps(6); }
+@keyframes coach-shake { 25% { translate: -5px 0; } 75% { translate: 5px 0; } }
+
+.coach-foot { grid-area: foot; display: flex; align-items: center; gap: 8px; margin-top: 8px; min-height: 50px; }
+.coach-foot .btn { flex: 0 0 auto; min-width: 76px; color: var(--ink); }
+.coach-foot .btn:not(.primary) { background: #e6dbbd; box-shadow: var(--pxb), inset 0 -4px 0 #c9bb93; }
+.coach-foot .btn.shake { box-shadow: 0 0 0 4px #ffe23d, 0 0 0 6px var(--ink); }
+.coach-prog { flex: 1; min-width: 0; text-align: center; font-size: 0.8125rem; line-height: 1.25; color: #5a5044; }
+.coach-prog span { display: block; }
+/* The first and last callouts offer a choice of ways on. */
+.coach-foot.ways { flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.coach-foot.ways .btn { flex: 1 1 auto; }
+
+/* When room is short: the same, closer together. */
+#coach.tight { font-size: 0.9375rem; line-height: 1.35; padding-bottom: 8px; }
+#coach.tight h2 { font-size: 1.375rem; padding: 6px 0 2px; }
+#coach.tight .coach-body { gap: 6px; }
+#coach.tight .coach-ask { padding: 4px 10px; }
+#coach.tight .coach-foot { margin-top: 5px; }
+/* Short and wide, for phones held sideways: everything to press sits beside the title. */
+#coach.wide { grid-template: "bar bar bar" auto "title foot leave" auto "body body body" auto / minmax(0, 1fr) auto auto; font-size: 0.9375rem; line-height: 1.35; padding-bottom: 8px; }
+#coach.wide h2 { font-size: 1.375rem; padding: 4px 0; }
+#coach.wide .coach-foot { margin: 0; gap: 8px; }
+#coach.wide .coach-leave { align-self: center; margin: 0 -8px 0 0; }
+#coach.wide .coach-prog { flex: none; }
+#coach.wide .coach-body { gap: 6px; }
+#coach.wide .coach-tiles { padding: 5px 8px; gap: 6px 10px; }
+#coach.wide .coach-tiles figure { grid-auto-flow: column; align-items: center; gap: 6px; }
+#coach.wide .coach-ask { padding: 4px 10px; }
+/* Once they are part-way through a move, only what to do next still matters. */
+#coach.mini .coach-text, #coach.mini .coach-tiles { display: none; }
+
+#coach-arrow { position: fixed; z-index: 33; width: 28px; height: 14px; pointer-events: none; }
+
+/* ── While the hand plays by itself ── */
+#coach-watch {
+  position: fixed; z-index: 32; top: calc(var(--safe-t) + 4px); left: max(8px, env(safe-area-inset-left));
+  display: flex; align-items: center; gap: 4px; padding: 0 4px;
+  background: var(--ivory); color: var(--ink); box-shadow: var(--pxb); font-size: 0.9375rem;
+}
+#coach-watch a, #coach-watch button { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0 8px; color: #5a5044; text-decoration: underline; text-underline-offset: 3px; }
+#coach-watch b { padding: 0 4px; white-space: nowrap; }
+.coach-sr { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ── The table underneath ── */
+html.tutorial { overflow: hidden; } /* so that a table moved aside can't stretch the page */
+.tutorial .timer i { animation: none; } /* nothing is timed here: a full bar */
+/* Sheets make room for the callout beside them (tutorial.js sets the sizes). */
+.tutorial .overlay { padding: 14px; padding-top: var(--dock-t, 14px); padding-right: var(--dock-r, 14px); animation: none; }
+.tutorial .sheet { max-height: 100%; animation: none; }
+@media (max-width: 600px) {
+  .tutorial .overlay { padding: var(--dock-t, 6vh) var(--dock-r, 0px) 0 0; }
+}
+@media (min-width: 1500px) and (min-height: 800px) { #coach { font-size: 1.125rem; } }

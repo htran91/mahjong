@@ -60,6 +60,7 @@ class Client {
     this.ws.onmessage = e => {
       const m = JSON.parse(e.data);
       if (m.view) { this.view = m.view; return; }
+      if (m.gone) { this.gone = m.gone; return; }
       const { resolve, reject } = this.waiting.get(m.re);
       m.error ? reject(new Error(m.error)) : resolve(m.data);
     };

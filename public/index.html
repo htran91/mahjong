@@ -131,6 +131,7 @@
     font-size: 1.25rem; line-height: 1.05; text-align: center; text-wrap: balance; overflow-wrap: break-word;
     background: rgba(255,255,255,0.08); border: 1px solid var(--line);
     max-width: calc(100% - 4px); /* with margin, stays inside its container; long labels wrap */
+    text-decoration: none;
   }
   .btn:active { transform: translateY(1px) scale(0.98); }
   .btn:disabled { opacity: 0.45; cursor: default; }
@@ -205,8 +206,13 @@
   .err:empty { display: none; }
   .lobby-foot { text-align: center; padding: 6px 0 calc(var(--safe-b) + 14px); }
   .lobby-foot a, .lobby-foot button { display: inline-block; color: var(--muted); font-size: 0.9375rem; text-decoration: underline; padding: 10px 12px; min-height: 40px; }
+  .learn { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
+  .learn .txt { flex: 1 1 190px; min-width: 0; }
+  .learn h2 { margin-bottom: 4px; }
+  .learn .btn { flex: 0 1 auto; color: var(--text); }
+  #home:not(.hidden) ~ .lobby-foot #lobby-tutorial { display: none; } /* the home screen has its own way in */
   .note { font-size: 0.9375rem; color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
-  .note a { color: var(--gold); display: inline-block; padding: 10px 8px; }
+  .note a { color: var(--gold); display: inline-block; padding: 10px 0; }
   .panel .note + .lobby-cta, .panel .name-row + .note { margin-top: 12px; }
   @media (max-height: 540px) { .lobby-tiles { display: none; } .lobby-head { margin-bottom: 12px; } }
   @media (max-width: 540px) {
@@ -294,6 +300,17 @@
   #pond-top, #pond-bottom { grid-template-columns: repeat(var(--mid-cols), var(--pw)); }
   #pond-left { grid-area: pl; } #pond-right { grid-area: pr; }
   #pond-top { grid-area: pt; align-content: end; } #pond-bottom { grid-area: pb; }
+
+  /* Says what was just called: 碰 吃 槓 花 胡 */
+  .bubble { position: fixed; z-index: 30; transform: translate(-50%, -50%); font-size: 1.375rem; white-space: nowrap; pointer-events: none; animation: bub var(--stay, 1.5s) forwards; }
+  .bubble .cj { font-size: 1.3rem; margin-right: 4px; }
+  .bubble.win { font-size: 1.6rem; }
+  @keyframes bub {
+    0% { opacity: 0; transform: translate(-50%, -30%) scale(0.6); }
+    8% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+    14%, 88% { opacity: 1; transform: translate(-50%, -50%); }
+    100% { opacity: 0; transform: translate(-50%, -60%); }
+  }
 
   /* A claimed tile on its way from the discards to whoever took it. */
   .tile.flying { position: fixed; z-index: 29; margin: 0; pointer-events: none; transform-origin: 0 0; box-shadow: 0 0 0 2px var(--gold), 0 6px 0 2px rgba(0,0,0,0.35); }
@@ -494,7 +511,7 @@
 
   #toast { position: fixed; left: 50%; top: calc(var(--safe-t) + 54px); transform: translateX(-50%) translateY(-6px); background: rgba(0,0,0,0.85); color: #fff; padding: 10px 16px; font-size: 1rem; line-height: 1.35; opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; z-index: 40; width: max-content; max-width: min(460px, calc(100vw - 32px)); text-align: center; }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-  .conn { position: fixed; top: calc(var(--safe-t) + 6px); left: 50%; transform: translateX(-50%); font-size: 0.9375rem; padding: 6px 14px; background: #8a3b22; box-shadow: var(--pxb); z-index: 50; pointer-events: none; }
+  .conn { position: fixed; top: calc(var(--safe-t) + 6px); left: 50%; transform: translateX(-50%); font-size: 0.9375rem; padding: 6px 14px; background: #8a3b22; box-shadow: var(--pxb); z-index: 50; white-space: nowrap; }
 
   /* ════════ Pixel theme ════════
      Matches the pixel tile art: square corners, 2px notched ink borders
@@ -582,12 +599,13 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
     .timer i { animation-duration: var(--left) !important; } /* it tells the time, so it still has to run */
+    .bubble { animation: none; } /* or it would be over before anyone saw it */
   }
 </style>
 </head>
 <body>
 
-<div id="conn" class="conn hidden">Reconnecting…</div>
+<button id="conn" class="conn hidden">Reconnecting…</button>
 
 <!-- ═════════ Lobby ═════════ -->
 <section id="lobby" class="hidden">
@@ -598,13 +616,28 @@
       <p>台灣十六張 · Taiwanese 16-tile · four seats</p>
     </div>
 
+    <!-- Until the table first appears -->
+    <div class="panel hidden" id="opening" role="status">
+      <h2 id="opening-title"></h2>
+      <p class="note" id="opening-note"></p>
+      <div class="lobby-cta"><button class="btn primary" id="opening-retry">Try again now</button></div>
+    </div>
+
     <!-- Home: no table chosen yet -->
     <div id="home" class="hidden">
+      <div class="panel hidden" id="last-table">
+        <h2>Your last table</h2>
+        <div class="lobby-cta"><a class="btn primary" id="last-link"></a></div>
+      </div>
       <div class="panel">
         <h2>Start a table</h2>
         <p class="note">You get a private link to send to your friends. Computers play any seats nobody takes.</p>
         <div class="lobby-cta"><button class="btn primary" id="create">New private table</button></div>
         <div class="err" id="create-err"></div>
+      </div>
+      <div class="panel learn">
+        <div class="txt"><h2>New to mahjong?</h2><p class="note">Play a practice hand that shows you the game and every button.</p></div>
+        <a class="btn" href="/tutorial">Start the tutorial</a>
       </div>
       <div class="panel">
         <h2>Join a table</h2>
@@ -613,7 +646,6 @@
           <button class="btn" type="submit">Open</button>
         </form>
         <div class="err" id="code-err"></div>
-        <p class="note hidden" id="last-table">Your last table: <a id="last-link"></a></p>
       </div>
     </div>
 
@@ -625,6 +657,7 @@
         <button class="btn primary" type="submit">Sit down</button>
       </form>
       <div class="err" id="join-err"></div>
+      <p class="note">New to mahjong? <a href="/tutorial" data-tutorial>Take the tutorial</a> first. It brings you back here.</p>
     </div>
 
     <div class="panel">
@@ -652,6 +685,7 @@
     </div>
     <div class="lobby-foot">
       <button id="lobby-rules">How to play</button>
+      <a href="/tutorial" id="lobby-tutorial" data-tutorial>Take the tutorial</a>
       <button id="lobby-reset" class="hidden">Reset table</button>
       <a href="/" id="lobby-home">Home</a>
     </div>
@@ -837,9 +871,10 @@ const Sound = {
 
 /* ════════════════ State & networking ════════════════ */
 const $ = id => document.getElementById(id);
+let tutorial = null; // set by tutorial.js at /tutorial, where it plays the server's part and nothing is saved
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } },
-  set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
+  set(k, v) { if (tutorial) return; try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
 };
 // The table's code comes from the address: /r/<code>. No code means the home screen.
 const CODE = /^[2-9a-hjkmnp-z]{6}$/;
@@ -857,53 +892,96 @@ let shownClaim = null, claimShownAt = 0; // the tile being claimed, and when it 
 
 // One WebSocket carries everything: our requests, their replies, and the
 // server's view of the table after every change (see src/room.js).
-let ws = null, retries = 0, retryTimer = 0, probeTimer = 0, nextId = 1;
+//
+// Phones often leave a connection hanging or drop it without telling the page,
+// above all after closing or switching apps. So nothing here waits forever: a
+// new connection has until `deadline` to show the table, and an open one has
+// until then to answer a ping. After that it is dropped and another one started.
+let ws = null, live = false; // live: this connection has shown us the table
+let fails = 0, triedAt = 0, deadline = 0, retryTimer = 0, nextId = 1;
 const waiting = new Map(); // request id → { resolve, reject }
 let gone = false;          // the table doesn't exist: stop trying
 
 function connect() {
   clearTimeout(retryTimer);
   const sock = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/rooms/${room}/ws`);
-  sock.onopen = () => post('hello', { token }).catch(() => {});
+  triedAt = Date.now();
+  setDeadline(Math.min(20000, 5000 + 4000 * fails)); // longer each time, in case the signal is just slow
+  sock.onopen = () => { if (sock === ws) post('hello', { token }).catch(() => {}); };
   sock.onmessage = e => {
     if (sock !== ws) return;
-    clearTimeout(probeTimer); probeTimer = 0;
+    if (live) setDeadline(0);
     if (e.data === 'pong') return;
     const m = JSON.parse(e.data);
-    if (m.view) { retries = 0; $('conn').classList.add('hidden'); return onState(m.view); }
+    if (m.gone) return tableGone(m.gone === 'ended');
+    if (m.view) { live = true; fails = 0; setDeadline(0); showConnection(); return onState(m.view); }
     const req = waiting.get(m.re);
     waiting.delete(m.re);
     if (req) m.error ? req.reject(new Error(m.error)) : req.resolve(m.data);
   };
   sock.onclose = e => {
     if (sock !== ws) return;
-    if (e.code === 4404) { ws = null; return tableGone(e.reason === 'ended'); }
-    disconnect();
-    retryTimer = setTimeout(connect, Math.min(15000, 1000 * 2 ** retries++));
+    if (e.code === 4404) return tableGone(e.reason === 'ended');
+    lost(Math.min(8000, 500 * 2 ** fails));
   };
+}
+function setDeadline(ms) {
+  clearTimeout(deadline);
+  deadline = ms && setTimeout(lost, ms);
 }
 function disconnect() {
   const old = ws;
   ws = null;
-  clearTimeout(probeTimer); probeTimer = 0;
-  $('conn').classList.remove('hidden');
+  live = false;
+  setDeadline(0);
+  clearTimeout(retryTimer);
   for (const req of waiting.values()) req.reject(new Error('Connection lost. Try again in a moment.'));
   waiting.clear();
   if (old) old.close();
 }
-// Phones drop sockets without telling the page, so check that the server still answers.
-function probe() {
-  if (!room || gone) return;
-  if (!ws) return connect();
-  if (ws.readyState !== WebSocket.OPEN || probeTimer) return;
-  ws.send('ping');
-  probeTimer = setTimeout(() => { disconnect(); connect(); }, 5000);
+function lost(pause = 0) {
+  disconnect();
+  fails++;
+  showConnection();
+  retryTimer = setTimeout(connect, pause);
 }
-setInterval(() => { if (ws) probe(); }, 25000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) probe(); });
-addEventListener('online', probe);
+function tryNow() { disconnect(); connect(); showConnection(); }
+
+// Is the server still there?
+function checkConnection() {
+  if (!live || deadline) return; // no connection yet, or already asking
+  if (ws.readyState !== WebSocket.OPEN) return lost(); // closed without telling us
+  ws.send('ping');
+  setDeadline(5000);
+}
+// Back from the background, or back online. A try that began before that may never finish.
+function wake() {
+  if (!room || gone) return;
+  if (live) return checkConnection();
+  if (!ws || Date.now() - triedAt > 2000) tryNow();
+}
+setInterval(checkConnection, 25000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+addEventListener('pageshow', e => { if (e.persisted) wake(); });
+addEventListener('online', wake);
+
+// Over a table that is already on screen, a label at the top. Before that, a panel
+// with a way out, so nobody is left looking at an empty page.
+function showConnection() {
+  if (gone) return;
+  $('conn').classList.toggle('hidden', live || !S);
+  $('conn').textContent = fails < 2 ? 'Reconnecting…' : "Can't reach the table. Tap to retry";
+  $('opening').classList.toggle('hidden', live || !!S);
+  if (live || S) return;
+  $('lobby').classList.remove('hidden');
+  $('opening-title').textContent = fails ? "Can't reach the table" : 'Opening the table…';
+  $('opening-note').textContent = fails ? `Check your signal. This page keeps trying${token ? ', and your seat is kept for you' : ''}.` : 'This should only take a moment.';
+}
+$('conn').addEventListener('click', tryNow);
+$('opening-retry').addEventListener('click', tryNow);
 
 function post(path, body = {}) {
+  if (tutorial) return tutorial.post(path, body);
   return new Promise((resolve, reject) => {
     if (!ws || ws.readyState !== WebSocket.OPEN) return reject(new Error('Reconnecting. Try again in a moment.'));
     const id = nextId++;
@@ -1001,6 +1079,7 @@ function levelSeg(seat, level) {
 function renderLobby() {
   const v = S, seated = v.you !== null, playing = !!v.hand;
   $('join-panel').classList.toggle('hidden', seated);
+  $('lobby-tutorial').classList.toggle('hidden', !seated); // the panel above has one too
   $('invite-panel').classList.toggle('hidden', !seated);
   $('lobby-reset').classList.toggle('hidden', !seated);
   $('seats-title').textContent = playing ? 'Game in progress: take over a computer player to join' : 'Seats';
@@ -1605,6 +1684,7 @@ $('m-result').addEventListener('click', () => { $('menu').classList.add('hidden'
 $('m-invite').addEventListener('click', () => { $('menu').classList.add('hidden'); copyInvite(); });
 $('m-move').addEventListener('click', () => { $('menu').classList.add('hidden'); copyLink(`${inviteUrl()}#seat=${token}`, "Copied. Open it on your other device. Don't share it: it controls your seat."); });
 $('invite-copy').addEventListener('click', copyInvite);
+if (room) document.querySelectorAll('[data-tutorial]').forEach(a => { a.href = `/tutorial?table=${room}`; }); // so that it leads back here
 $('invite-link').addEventListener('focus', e => e.target.select());
 $('m-lobby').addEventListener('click', () => { $('menu').classList.add('hidden'); if (confirm('End this game for everyone and return to the lobby?')) post('lobby').catch(err => toast(err.message)); });
 $('m-leave').addEventListener('click', () => { $('menu').classList.add('hidden'); leave(); });
@@ -1666,9 +1746,9 @@ addEventListener('hashchange', () => { if (/^#seat=/.test(location.hash)) locati
 function showHome(message = '') {
   const last = store.get('mj-last-room', null);
   $('last-table').classList.toggle('hidden', !last);
-  if (last) { $('last-link').href = `/r/${last}`; $('last-link').textContent = last; }
+  if (last) { $('last-link').href = `/r/${last}`; $('last-link').textContent = `Go back to ${last}`; }
   $('create-err').textContent = message;
-  for (const id of ['game', 'table-lobby', 'lobby-home', 'lobby-reset', 'conn', 'menu', 'result', 'detail', 'table-sheet']) $(id).classList.add('hidden');
+  for (const id of ['game', 'table-lobby', 'opening', 'lobby-home', 'lobby-reset', 'conn', 'menu', 'result', 'detail', 'table-sheet']) $(id).classList.add('hidden');
   $('lobby').classList.remove('hidden');
   $('home').classList.remove('hidden');
 }
@@ -1676,9 +1756,17 @@ function tableGone(ended) {
   store.set(tokenKey, null);
   if (store.get('mj-last-room', null) === room) store.set('mj-last-room', null);
   gone = true;
+  disconnect();
   history.replaceState(null, '', '/');
   showHome(ended ? 'Everyone has left the game, so that table is closed.'
     : "That table doesn't exist, or nobody has played there for a day. Check the link, or start a new one.");
+}
+// The tutorial is a practice table that needs no server. Its files load only at /tutorial.
+function openTutorial() {
+  for (const file of ['tutorial-game', 'tutorial-steps', 'tutorial']) {
+    document.body.append(Object.assign(document.createElement('script'), { src: `/${file}.js`, async: false,
+      onerror: () => showHome('The tutorial could not load. Check your connection and try again.') }));
+  }
 }
 $('create').addEventListener('click', async () => {
   $('create').disabled = true;
@@ -1698,8 +1786,9 @@ $('code-form').addEventListener('submit', e => {
   location.assign(`/r/${code}`);
 });
 
-if (room && CODE.test(room)) { $('invite-link').value = inviteUrl(); connect(); }
+if (room && CODE.test(room)) { $('invite-link').value = inviteUrl(); connect(); setTimeout(showConnection, 400); } // usually connected by then
 else if (room) tableGone();
+else if (/^\/tutorial\/?$/.test(location.pathname)) openTutorial();
 else showHome();
 </script>
 </body>

@@ -30,20 +30,24 @@ describe('rooms', { concurrency: true }, () => {
   after(async () => { await server.stop(); server.cleanUp(); });
 
   test('the page is served at / and at room links, and the server code is not', async () => {
-    for (const p of ['/', '/r/k7m2qx']) {
+    for (const p of ['/', '/r/k7m2qx', '/tutorial']) {
       const res = await fetch(`http://${server.host}${p}`);
       assert.equal(res.status, 200, p);
       assert.match(await res.text(), /<title>Mahjong/);
     }
     assert.equal((await fetch(`http://${server.host}/tiles/spritesheet@2x.png`)).headers.get('content-type'), 'image/png');
+    assert.match((await fetch(`http://${server.host}/tutorial.js`)).headers.get('content-type'), /javascript/);
     assert.doesNotMatch(await (await fetch(`http://${server.host}/lib/engine.js`)).text(), /DEAD_WALL/);
     assert.equal((await fetch(`http://${server.host}/api/nope`)).status, 404);
   });
 
   test('a code nobody created is refused', async () => {
     const ws = new WebSocket(`ws://${server.host}/api/rooms/zzzzzz/ws`);
+    const said = [];
+    ws.onmessage = e => said.push(JSON.parse(e.data));
     const { code } = await new Promise(r => { ws.onclose = r; });
     assert.equal(code, 4404);
+    assert.deepEqual(said, [{ gone: 'missing' }]); // in case the code gets lost on the way
   });
 
   test('tables are separate from each other', async () => {

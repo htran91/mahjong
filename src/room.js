@@ -4,6 +4,7 @@
 //   → { id, path, body }          a request, e.g. path 'join' or 'action'
 //   ← { re: id, data | error }    its reply
 //   ← { view }                    the table as that player may see it, after every change
+//   ← { gone: why }               there is no such table (any more); then the socket closes
 //
 // A seated person holds a random token, kept in their browser, that identifies
 // their seat. It is never shown to anyone else, and a name alone never gets a
@@ -28,6 +29,12 @@ const LEVELS = ['easy', 'normal', 'hard'];
 const DAY = 24 * 60 * 60;                  // tables are deleted this many seconds after their last change
 const SILENT_MS = 90 * 1000;               // browsers ping every 25 s, or every 60 s in a background tab
 const GONE = 4404;                         // close code: there is no such table
+
+// Say so in a message as well, in case the close code gets lost on the way.
+const sendAway = (ws, why) => {
+  try { ws.send(JSON.stringify({ gone: why })); } catch { /* already closing */ }
+  ws.close(GONE, why);
+};
 
 const clampInt = (x, lo, hi, fallback) => Math.max(lo, Math.min(hi, Math.round(Number(x) || fallback)));
 
@@ -82,7 +89,7 @@ export class Room extends DurableObject {
   async drop(reason = 'expired') {
     this.table = null;
     this.schedule();
-    for (const ws of this.ctx.getWebSockets()) ws.close(GONE, reason);
+    for (const ws of this.ctx.getWebSockets()) sendAway(ws, reason);
     await this.ctx.storage.deleteAll();
   }
 
@@ -106,12 +113,12 @@ export class Room extends DurableObject {
     }
     const [client, server] = Object.values(new WebSocketPair());
     if (this.table) this.ctx.acceptWebSocket(server);
-    else { server.accept(); server.close(GONE, 'No such table'); }
+    else { server.accept(); sendAway(server, 'missing'); }
     return new Response(null, { status: 101, webSocket: client });
   }
 
   webSocketMessage(ws, raw) {
-    if (!this.table) return ws.close(GONE, 'No such table');
+    if (!this.table) return sendAway(ws, 'missing');
     if (typeof raw !== 'string' || raw.length > 4096) return ws.close(1009, 'Message too big');
     let msg;
     try { msg = JSON.parse(raw); } catch { msg = null; }
