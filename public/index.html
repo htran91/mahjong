@@ -992,7 +992,7 @@ function post(path, body = {}) {
 const act = (type, extra = {}) => post('action', { type, claim: S.hand?.claim?.id, ...extra }).catch(err => {
   if (type === 'nextHand') return; // someone else dealt it first
   if (type === 'pass' && /^Too late/.test(err.message)) return; // time ran out, which is a pass anyway
-  if (type === 'discard' && S?.hand) renderGame(); // sync the hand after selected was cleared
+  if (type === 'discard' && S?.hand && S.you !== null) renderGame(); // sync the hand after selected was cleared
   toast(err.message);
 });
 
@@ -1704,7 +1704,8 @@ addEventListener('keydown', e => {
     if (selected !== null) { selected = null; renderGame(); }
     return;
   }
-  if (open || !S || !S.hand || S.you === null) return;
+  if (!S || !S.hand || S.you === null) return;
+  if (open && !(open === 'detail' && S.actions.pass)) return; // time to claim is short, so an enlarged pile doesn't get in the way
   const a = S.actions;
   const click = sel => { const b = document.querySelector(`#actions ${sel}`) || document.querySelector(`#result:not(.hidden) ${sel}`); if (b) { b.click(); e.preventDefault(); } };
   if (layout() !== 'desk') return;
