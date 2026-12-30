@@ -39,7 +39,7 @@
   const card = make('<section id="coach" class="hidden" role="dialog" aria-labelledby="coach-title" aria-describedby="coach-body" tabindex="-1"></section>');
   const arrow = make(`<svg id="coach-arrow" class="hidden" viewBox="0 0 14 7" shape-rendering="crispEdges" aria-hidden="true">
     <path fill="#26202e" d="M6 0h2v1h1v1h1v1h1v1h1v1h1v1h1v1H0V6h1V5h1V4h1V3h1V2h1V1h1z"/><path fill="#f6efde" d="M6 1h2v1h1v1h1v1h1v1h1v1h1v1H1V6h1V5h1V4h1V3h1V2h1z"/></svg>`);
-  const watch = make(`<div id="coach-watch" class="hidden"><a href="${home}">Leave</a><b>Watch the table</b><button data-coach="skip">Skip</button></div>`);
+  const watch = make(`<div id="coach-watch" class="hidden"><a href="${home}">Leave</a><b></b><button data-coach="skip">Skip</button></div>`);
   const say = make('<div class="coach-sr" role="status"></div>');
   const parts = [safe, dim, rings, card, arrow, watch, say];
   const ours = el => parts.some(p => p.contains(el));
@@ -142,7 +142,10 @@
     if (how === 'jump') show(step.view, true);
     else {
       if (step.play?.length) {
-        openPanel(); watch.classList.remove('hidden'); say.textContent = 'Watch the table.';
+        openPanel(); watch.classList.remove('hidden');
+        // The buttons light up on the way, but these discards are answered for them.
+        const passes = step.play.some(([id]) => TUTORIAL_VIEWS[id].actions.pass);
+        say.textContent = watch.querySelector('b').textContent = passes ? 'Watch: passing for you' : 'Watch the table';
         for (const [id, ms] of step.play) {
           show(id);
           await pause(ms);
@@ -428,9 +431,11 @@
   document.fonts?.ready.then(resized);
 
   /* ── What they do ── */
+  // The second half of a double tap can land on something else, now that a new callout is up.
+  const justShown = ms => performance.now() - shownAt < ms;
   let nudgedAt = 0;
   function nudge(wrong) { // wrong: a real move, but not this one
-    if (performance.now() - nudgedAt < 80) return; // one press, reported twice
+    if (justShown(700) || performance.now() - nudgedAt < 80) return; // ...or one press, reported twice
     nudgedAt = performance.now();
     Sound.unlock();
     if (asks) {
@@ -506,8 +511,9 @@
     } else if (ours(el)) { // the page doesn't need to know
       e.stopImmediatePropagation();
       Sound.unlock();
+      if (mode === 'show' && justShown(el.closest('a') ? 900 : 350)) return e.preventDefault(); // leaving by accident costs the most
       const key = el.closest('[data-coach]')?.dataset.coach;
-      if (key && (key === 'skip' || performance.now() - shownAt > 200)) press[key](); // not the second half of a double tap
+      if (key) press[key]();
     } else if (!mayPress(el)) {
       e.preventDefault(); e.stopImmediatePropagation();
       if (mode === 'show') nudge(!!el.closest('button, a, .tile[data-id], .seat, .pond'));

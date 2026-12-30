@@ -12,7 +12,7 @@ const TUTORIAL_STEPS = [
   {
     id: 'welcome', part: 1, view: 'v01',
     title: 'Welcome',
-    text: '<p>This is a practice hand. You play it yourself, one step at a time. Nothing is timed, and it takes about 10 minutes.</p><p>First the buttons, then the game. The goal in one line: collect tiles that go together until your whole hand fits, before anyone else does.</p>',
+    text: '<p>This is a practice hand, already a few turns in. You play it yourself, one step at a time. Nothing is timed, and it takes 10 to 15 minutes.</p><p>First the buttons, then the game. The goal in one line: collect tiles that go together until your whole hand fits, before anyone else does.</p>',
     next: 'Start',
   },
   {
@@ -21,7 +21,7 @@ const TUTORIAL_STEPS = [
     text: 'These 16 tiles are yours, and only you can see them. The app keeps them in order for you, so tiles that might go together sit side by side.',
   },
   {
-    id: 'players', part: 1, view: 'v01', target: ['#seat-left', '#seat-top', '#seat-right'],
+    id: 'players', part: 1, view: 'v01', target: '#seat-top',
     title: 'The other players',
     text: 'You play against three others. Computers have (Bot) in their name. Each box shows a player\'s score, how many tiles they hold, and any sets they have laid down.',
     do: { tap: '#seat-top' },
@@ -31,7 +31,7 @@ const TUTORIAL_STEPS = [
   {
     id: 'player-detail', part: 1, view: 'v01', panel: 'detail:2', target: '#detail-sheet .row',
     title: 'A closer look',
-    text: 'This shows Lin\'s tiles full size: sets laid down (<b>melds</b>), flowers, and everything Lin has thrown away. {Tapping|Clicking} a pile of discards opens it too.',
+    text: 'This shows Lin\'s tiles full size: sets laid down (<b>melds</b>), flowers and discards. The empty frames are a real tile, the White Dragon. {Tapping|Clicking} a pile of discards opens this too.',
     do: { tap: '#detail-sheet [data-close]' },
     hint: 'Press Close.',
     wrong: 'Press Close to go back to the table.',
@@ -39,7 +39,7 @@ const TUTORIAL_STEPS = [
   {
     id: 'discards', part: 1, view: 'v01', target: '#felt',
     title: 'The discards',
-    text: 'Tiles people throw away go here, each pile in front of its player. The gold ring marks the newest one. Watch it: only the newest tile can be taken.',
+    text: 'Tiles people throw away go here, each pile on its player\'s side. The lower middle one is yours. The gold ring marks the newest tile, the only one that can be taken.',
   },
   {
     id: 'whose-turn', part: 1, view: 'v01', target: '#seat-left',
@@ -75,7 +75,7 @@ const TUTORIAL_STEPS = [
   {
     id: 'six-buttons', part: 1, view: 'v05', target: '#actions',
     title: 'The six buttons',
-    text: '<b>Chi</b>, <b>Pung</b> and <b>Kong</b> take the tile for a set. <b>Hu</b> wins with it. <b>Pass</b> says no. All five light up every time, so it\'s up to you to spot a tile you can use.{| The small letters are shortcut keys.}',
+    text: 'After each discard, the first five light up whether or not you can use the tile. <b>Chi</b>, <b>Pung</b> and <b>Kong</b> take it for a set, <b>Hu</b> wins with it, <b>Pass</b> says no. <b>Discard</b> is for your own turn.{| The small letters are shortcut keys.}',
   },
   {
     id: 'pass', part: 1, view: 'v05', target: '@tile:130',
@@ -88,7 +88,7 @@ const TUTORIAL_STEPS = [
   {
     id: 'pung', part: 1, view: 'v07', play: [['v06', 1000]], target: ['@tile:126', '@tile:124', '@tile:125'],
     title: 'Three the same: Pung',
-    text: 'Lin threw a Red Dragon, and you hold two. Three of the same tile is a set called a <b>pung</b>. You can take the third from any player. Press Pung and watch it slide over.',
+    text: 'Lin threw a Red Dragon, and you hold two. Three of the same tile is a set called a <b>pung</b>. You can take the third from any player.',
     do: { type: 'pung' },
     hint: 'Press Pung to take the Red Dragon.',
     wrong: 'You hold two Red Dragons. Press Pung to take the third.',
@@ -146,19 +146,14 @@ const TUTORIAL_STEPS = [
     wrong: 'The menu is the ☰ button at the top right.',
   },
   {
-    id: 'menu-table', part: 1, view: 'v24', panel: 'menu', target: '#m-table',
-    title: 'Table settings',
-    text: 'This sets the points, how long you get to take a tile (2 to 10 seconds), and how fast and how well the computers play. Everyone can look, but only the host, usually seat 1, can change it.',
+    id: 'menu-table', part: 1, view: 'v24', panel: 'menu', target: ['#m-table', '#m-rules', '#m-sound'],
+    title: 'Settings, rules and sound',
+    text: '<b>Table, players &amp; scoring</b> shows the points, the time to take a tile and how well the computers play. Only the host, usually seat 1, can change them. <b>How to play &amp; tai</b> has the full rules. Sound is here too.',
   },
   {
     id: 'menu-links', part: 1, view: 'v24', panel: 'menu', target: ['#m-invite', '#m-move'],
     title: 'Two links',
     text: '<p><b>Copy invite link</b> is for friends. Whoever opens it can take over from a computer, even mid-game.</p><p><b>Move my seat</b> is only for you. It opens your seat on another phone or computer, so don\'t share it.</p>',
-  },
-  {
-    id: 'menu-rules', part: 1, view: 'v24', panel: 'menu', target: ['#m-rules', '#m-sound'],
-    title: 'Rules and sound',
-    text: 'The full rules and every way to score are here when you need them. You can turn the sound on or off too. After a hand, the last result can be opened again from this menu.',
   },
   {
     id: 'menu-leave', part: 1, view: 'v24', panel: 'menu', target: ['#m-lobby', '#m-leave'],
@@ -187,19 +182,19 @@ const TUTORIAL_STEPS = [
   {
     id: 'winds-dragons', part: 2, view: 'v24',
     title: 'Winds and dragons',
-    text: 'There are four of each of these too. They have no numbers, so they never make a run. You need three the same. The White Dragon is the empty frame.',
+    text: 'There are four of each of these too. They have no numbers, so they never make a run: collect three the same, or two as your pair. The White Dragon is the empty frame.',
     tiles: 'E S W N =East, South, West, North | R G P =Red, Green, White',
   },
   {
     id: 'sets', part: 2, view: 'v24',
     title: 'What counts as a set',
     text: 'A run of three in one suit, or three the same. Four the same is a <b>kong</b>: it counts as one set, so you draw an extra tile. If you hold all four on your turn, Kong lights up gold.',
-    tiles: '4m 5m 6m =Chow | N N N =Pung | 8p 8p 8p 8p =Kong | R R =Pair',
+    tiles: '4m 5m 6m =Chow | N N N =Pung | 8p 8p 8p 8p =Kong',
   },
   {
     id: 'turn-order', part: 2, view: 'v24',
     title: 'Who can take what',
-    text: '<p>Draw a tile, throw one away, and play moves to the right.</p><ul><li>Anyone can take a discard for a pung, a kong or the win.</li><li>Only the next player can take it for a chow.</li><li>If two people want it, a win comes first, then a pung or kong, then a chow.</li></ul>',
+    text: '<p>Draw a tile, throw one away, and play moves to the right.</p><ul><li>Anyone can take a discard for a pung, a kong or the win.</li><li>Only the next player can take it for a chow, with Chi.</li><li>If two people want it, a win comes first, then a pung or kong, then a chow.</li></ul>',
   },
   {
     id: 'read-hand', part: 2, view: 'v24',
@@ -231,12 +226,12 @@ const TUTORIAL_STEPS = [
   {
     id: 'ready', part: 2, view: 'v27', target: ['@tile:76', '@tile:81'],
     title: 'One tile away',
-    text: 'Four sets, a pair, and a run missing one tile. That\'s called <b>ready</b> (聽). The app won\'t tell you, so work out what you need: here, a 1 Bamboo (the bird) or a 4.',
+    text: 'You have four sets, a pair, and a run missing one tile. Being one tile short is called <b>ready</b> (聽). The app won\'t tell you, so work out what you need: here, a 1 Bamboo (the bird) or a 4.',
     tiles: '1s 2s 3s | 2s 3s 4s',
   },
   {
     id: 'safe-tile', part: 2, view: 'v31', play: [['v28', 1000], ['v29', 600], ['v30', 1000]], target: '@tile:131',
-    title: 'Not this one',
+    title: 'A safe tile to throw',
     text: 'You drew a Green Dragon, which doesn\'t help. It\'s also a perfectly safe tile to throw: the other three are already in the discards, so nobody can use this one.',
     do: { type: 'discard', tile: 131 },
     hint: '{Tap|Click} the Green Dragon, 發, then press Discard.',
@@ -264,11 +259,6 @@ const TUTORIAL_STEPS = [
     id: 'payments', part: 2, view: 'v34', panel: 'result', target: '#result-sheet h3:nth-of-type(2) + .tai-list',
     title: 'Who pays',
     text: 'Only Wen pays, because Wen threw the tile. The price is the base, 3, plus 1 for each tai: 5 points. If you draw the winning tile yourself, all three players pay you.',
-  },
-  {
-    id: 'next-hand', part: 2, view: 'v34', panel: 'result', target: '#result-sheet .sheet-actions',
-    title: 'The next hand',
-    text: 'Anyone at the table can press Next hand when you\'ve all had a look. View table puts this sheet away so you can see the tiles.',
   },
   {
     id: 'dealer', part: 2, view: 'v34', target: '#seat-top .wind',

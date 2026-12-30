@@ -212,7 +212,7 @@
   .learn .btn { flex: 0 1 auto; color: var(--text); }
   #home:not(.hidden) ~ .lobby-foot #lobby-tutorial { display: none; } /* the home screen has its own way in */
   .note { font-size: 0.9375rem; color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
-  .note a { color: var(--gold); display: inline-block; padding: 10px 8px; }
+  .note a { color: var(--gold); display: inline-block; padding: 10px 0; }
   .panel .note + .lobby-cta, .panel .name-row + .note { margin-top: 12px; }
   @media (max-height: 540px) { .lobby-tiles { display: none; } .lobby-head { margin-bottom: 12px; } }
   @media (max-width: 540px) {
@@ -657,6 +657,7 @@
         <button class="btn primary" type="submit">Sit down</button>
       </form>
       <div class="err" id="join-err"></div>
+      <p class="note">New to mahjong? <a href="/tutorial" data-tutorial>Take the tutorial</a> first. It brings you back here.</p>
     </div>
 
     <div class="panel">
@@ -684,7 +685,7 @@
     </div>
     <div class="lobby-foot">
       <button id="lobby-rules">How to play</button>
-      <a href="/tutorial" id="lobby-tutorial">Take the tutorial</a>
+      <a href="/tutorial" id="lobby-tutorial" data-tutorial>Take the tutorial</a>
       <button id="lobby-reset" class="hidden">Reset table</button>
       <a href="/" id="lobby-home">Home</a>
     </div>
@@ -1078,6 +1079,7 @@ function levelSeg(seat, level) {
 function renderLobby() {
   const v = S, seated = v.you !== null, playing = !!v.hand;
   $('join-panel').classList.toggle('hidden', seated);
+  $('lobby-tutorial').classList.toggle('hidden', !seated); // the panel above has one too
   $('invite-panel').classList.toggle('hidden', !seated);
   $('lobby-reset').classList.toggle('hidden', !seated);
   $('seats-title').textContent = playing ? 'Game in progress: take over a computer player to join' : 'Seats';
@@ -1682,7 +1684,7 @@ $('m-result').addEventListener('click', () => { $('menu').classList.add('hidden'
 $('m-invite').addEventListener('click', () => { $('menu').classList.add('hidden'); copyInvite(); });
 $('m-move').addEventListener('click', () => { $('menu').classList.add('hidden'); copyLink(`${inviteUrl()}#seat=${token}`, "Copied. Open it on your other device. Don't share it: it controls your seat."); });
 $('invite-copy').addEventListener('click', copyInvite);
-if (room) $('lobby-tutorial').href = `/tutorial?table=${room}`; // so that it leads back here
+if (room) document.querySelectorAll('[data-tutorial]').forEach(a => { a.href = `/tutorial?table=${room}`; }); // so that it leads back here
 $('invite-link').addEventListener('focus', e => e.target.select());
 $('m-lobby').addEventListener('click', () => { $('menu').classList.add('hidden'); if (confirm('End this game for everyone and return to the lobby?')) post('lobby').catch(err => toast(err.message)); });
 $('m-leave').addEventListener('click', () => { $('menu').classList.add('hidden'); leave(); });

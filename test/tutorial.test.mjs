@@ -178,7 +178,7 @@ test('the example hand is a winning hand, and the sets are sets', () => {
   const ids = t => t * 4;
   assert.ok(E.isComplete(E.counts(groups('goal').flat().map(ids)), 5));
   assert.equal(groups('goal').flat().length, 17);
-  assert.deepEqual(groups('sets').map(g => g.length), [3, 3, 4, 2]);
+  assert.deepEqual(groups('sets').map(g => g.length), [3, 3, 4]);
 });
 
 test('tai and payments are what the text says', () => {
