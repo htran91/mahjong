@@ -30,7 +30,7 @@ function phone(t) {
   const ctx = vm.createContext({ WebSocket, setTimeout, clearTimeout, setInterval, Date, Map, Promise, Error, JSON, Math,
     location: { protocol: 'https:', host: 'x' }, document: { hidden: false, addEventListener: listen }, addEventListener: listen,
     $: id => (elements[id] ||= element()), onState: v => { views.push(v); ctx.S = v; }, tableGone: ended => { ctx.sentAway = ended; vm.runInContext('gone = true; disconnect()', ctx); },
-    room: 'abc234', token: 't', S: null });
+    room: 'abc234', token: 't', S: null, tutorial: null });
   vm.runInContext(code, ctx);
   vm.runInContext('connect(); setTimeout(showConnection, 400)', ctx);
   return { sockets, views, ctx, on, last: () => sockets.at(-1), visible: id => !!elements[id] && !elements[id].classList.contains('hidden'), text: id => elements[id].textContent, tap: id => elements[id].click(), wait: ms => t.mock.timers.tick(ms) };
