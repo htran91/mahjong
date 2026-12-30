@@ -78,10 +78,11 @@ export class Room extends DurableObject {
     await this.drop();
   }
 
-  async drop() {
+  // Delete the table and send everyone who has it open away.
+  async drop(reason = 'expired') {
     this.table = null;
     this.schedule();
-    for (const ws of this.ctx.getWebSockets()) ws.close(GONE, 'This table has expired');
+    for (const ws of this.ctx.getWebSockets()) ws.close(GONE, reason);
     await this.ctx.storage.deleteAll();
   }
 
@@ -123,12 +124,14 @@ export class Room extends DurableObject {
       return this.broadcast();
     }
     if (!ws.deserializeAttachment()) return ws.close(1008, 'Say hello first');
+    let data;
     try {
-      const data = this.handle(ws, msg.path, body);
+      data = this.handle(ws, msg.path, body);
       ws.send(JSON.stringify({ re: msg.id, data }));
     } catch (err) {
       return ws.send(JSON.stringify({ re: msg.id, error: err.message }));
     }
+    if (data?.ended) return this.drop('ended');
     this.changed();
   }
 
@@ -251,8 +254,11 @@ export class Room extends DurableObject {
         this.note(s, `${t.seats[s].name} takes over for ${cur.name}`);
         return;
       }
-      // A computer takes over. Mid-game it keeps the hand and score, for them to come back to.
+      // A computer takes over. Mid-game it keeps the hand and score, for them to come
+      // back to, unless they were the last person playing: then the table closes.
+      // Between games it stays, as leaving is also how people change seats.
       case 'leave': {
+        if (t.hand && !t.seats.some((p, s) => s !== me && p.kind === 'human')) return { ended: true };
         const { name } = t.seats[me];
         t.seats[me] = this.bot(me, t.hand ? t.seats[me] : null);
         this.note(me, `${t.seats[me].name} takes over for ${name}`);
