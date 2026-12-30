@@ -7,7 +7,8 @@
 //
 // A seated person holds a random token, kept in their browser, that identifies
 // their seat. It is never shown to anyone else, and a name alone never gets a
-// seat back. Idle tables hibernate: sockets stay open while the object is out
+// seat back. Computers play every seat that has nobody in it, and anyone who
+// joins takes over from one. Idle tables hibernate: sockets stay open while the object is out
 // of memory, so everything needed to carry on lives in `this.table` (saved
 // after every change) or in the sockets' attachments.
 
@@ -18,13 +19,13 @@ import B from '../lib/bots.js';
 // How long computers wait, in ms: before a turn, before answering a discard, and
 // after anyone claims a tile, so that people can see who took what.
 const SPEEDS = {
-  slow:   { turn: 1700, claim: 900, called: 3000 },
-  normal: { turn: 950,  claim: 500, called: 2200 },
-  fast:   { turn: 420,  claim: 220, called: 1500 },
+  slow:   { turn: 1700, claim: 900, called: 1700 },
+  normal: { turn: 950,  claim: 500, called: 1200 },
+  fast:   { turn: 420,  claim: 220, called: 900 },
 };
 const LEVELS = ['easy', 'normal', 'hard'];
 
-const ROOM_TTL = 30 * 24 * 60 * 60 * 1000; // delete a table this long after its last change
+const DAY = 24 * 60 * 60;                  // tables are deleted this many seconds after their last change
 const SILENT_MS = 90 * 1000;               // browsers ping every 25 s, or every 60 s in a background tab
 const GONE = 4404;                         // close code: there is no such table
 
@@ -34,6 +35,7 @@ export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.stallMs = (Number(env.STALL_SECONDS) || 60) * 1000;
+    this.ttl = (Number(env.EXPIRE_SECONDS) || DAY) * 1000;
     this.botTimer = this.claimTimer = this.stallTimer = null;
     // After a human discards or passes, bots skip their thinking pause until the
     // next bot turn has been played, so the game moves on right away.
@@ -42,8 +44,10 @@ export class Room extends DurableObject {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     this.table = ctx.storage.kv.get('table') ?? null;
     if (this.table) {
+      // Tables saved by earlier versions: a renamed setting, open seats, and old computer names.
       const st = this.table.settings;
-      st.claimSecs ??= st.practiceSecs ?? 4; // tables saved under the old name
+      st.claimSecs ??= st.practiceSecs ?? 4;
+      this.table.seats = this.table.seats.map((p, s) => (!p ? this.bot(s) : p.kind === 'bot' ? { ...p, name: E.BOT_NAMES[s] } : p));
       this.schedule(); // pick a game in progress back up
     }
   }
@@ -52,16 +56,29 @@ export class Room extends DurableObject {
 
   // Called by the Worker. False if the code is already in use.
   async create() {
+    if (this.expired()) await this.drop();
     if (this.table) return false;
-    this.table = E.newTable();
+    this.table = this.newTable();
     this.save();
-    await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL);
+    await this.ctx.storage.setAlarm(Date.now() + this.ttl);
     return true;
   }
 
+  // Nobody seated: four computers, ready for people to take over.
+  newTable() {
+    const t = E.newTable();
+    t.seats = t.seats.map((_, s) => this.bot(s));
+    return t;
+  }
+
+  expired() { return !!this.table && Date.now() >= this.table.lastActive + this.ttl; }
+
   async alarm() {
-    const expires = this.table ? this.table.lastActive + ROOM_TTL : 0;
-    if (Date.now() < expires) return this.ctx.storage.setAlarm(expires);
+    if (this.table && !this.expired()) return this.ctx.storage.setAlarm(this.table.lastActive + this.ttl);
+    await this.drop();
+  }
+
+  async drop() {
     this.table = null;
     this.schedule();
     for (const ws of this.ctx.getWebSockets()) ws.close(GONE, 'This table has expired');
@@ -82,6 +99,10 @@ export class Room extends DurableObject {
   // ── Connections ───────────────────────────────────────────────────────────
 
   async fetch() {
+    if (this.expired()) await this.drop();
+    if (this.table && await this.ctx.storage.getAlarm() > Date.now() + this.ttl) { // made when tables lasted longer
+      await this.ctx.storage.setAlarm(this.table.lastActive + this.ttl);
+    }
     const [client, server] = Object.values(new WebSocketPair());
     if (this.table) this.ctx.acceptWebSocket(server);
     else { server.accept(); server.close(GONE, 'No such table'); }
@@ -156,8 +177,8 @@ export class Room extends DurableObject {
 
   seatOf(token) { return token ? this.findSeat(p => p.kind === 'human' && p.token === token) : null; }
 
-  // The host sets the table settings: the person in seat 1, or the next seat
-  // with a person in it when seat 1 has none, so the settings are never stuck.
+  // The host sets the table settings and starts games: the person in seat 1, or
+  // the next seat with a person in it when seat 1 has none, so nothing gets stuck.
   host() { return this.findSeat(p => p.kind === 'human'); }
 
   // The seat a computer is keeping warm for whoever holds this token.
@@ -179,8 +200,8 @@ export class Room extends DurableObject {
   }
 
   // A computer player. `person` is the human it stands in for, who can take the seat back.
-  bot(seat, level, person = null) {
-    const bot = { kind: 'bot', name: E.BOT_NAMES[seat], level: LEVELS.includes(level) ? level : 'normal', score: person ? person.score : 0 };
+  bot(seat, person = null) {
+    const bot = { kind: 'bot', name: E.BOT_NAMES[seat], level: 'normal', score: person ? person.score : 0 };
     if (person) bot.was = { name: person.name, token: person.token };
     return bot;
   }
@@ -206,29 +227,19 @@ export class Room extends DurableObject {
       if (!Number.isInteger(body.seat) || body.seat < 0 || body.seat > 3) throw new Error('Bad seat');
       return body.seat;
     };
-    const hostOnly = () => {
-      if (me !== this.host()) throw new Error(`Only the host, ${t.seats[this.host()].name}, can change the table settings`);
+    const hostOnly = what => {
+      if (me !== this.host()) throw new Error(`Only the host, ${t.seats[this.host()].name}, can ${what}`);
     };
 
-    const botLevel = me === this.host() ? body.level : 'normal'; // for computers being added
-
     switch (path) {
-      // { seat, kind: 'bot'|'open', level }: add or remove a computer player, or (host) set its level
+      // { seat, level }: how well a computer plays
       case 'seat': {
-        const s = seatArg(), cur = t.seats[s];
-        if (cur?.kind === 'human') throw new Error('A person is sitting there');
-        if (body.kind === 'open') {
-          if (t.hand) throw new Error('Seats can only be opened between games');
-          t.seats[s] = null;
-        } else if (cur) {
-          hostOnly();
-          if (LEVELS.includes(body.level)) cur.level = body.level;
-        } else t.seats[s] = this.bot(s, botLevel);
+        const cur = t.seats[seatArg()];
+        if (cur.kind === 'human') throw new Error('A person is sitting there');
+        hostOnly('change the table settings');
+        if (LEVELS.includes(body.level)) cur.level = body.level;
         return;
       }
-      case 'fill':
-        for (let s = 0; s < 4; s++) if (!t.seats[s]) t.seats[s] = this.bot(s, botLevel);
-        return;
 
       // { seat }: a computer takes over from someone who dropped out or stopped playing
       case 'replace': {
@@ -236,17 +247,20 @@ export class Room extends DurableObject {
         if (cur?.kind !== 'human') throw new Error('Nobody is sitting there');
         if (s === me) throw new Error('Use "Leave my seat" to give up your own seat');
         if (!this.isReplaceable(s, this.online(this.clients())[s])) throw new Error(`${cur.name} is still playing`);
-        t.seats[s] = this.bot(s, 'normal', cur);
+        t.seats[s] = this.bot(s, cur);
         this.note(s, `${t.seats[s].name} takes over for ${cur.name}`);
         return;
       }
-      // Mid-game a computer takes over; otherwise the seat opens.
-      case 'leave':
-        t.seats[me] = t.hand ? this.bot(me, 'normal', t.seats[me]) : null;
+      // A computer takes over. Mid-game it keeps the hand and score, for them to come back to.
+      case 'leave': {
+        const { name } = t.seats[me];
+        t.seats[me] = this.bot(me, t.hand ? t.seats[me] : null);
+        this.note(me, `${t.seats[me].name} takes over for ${name}`);
         return;
+      }
 
       case 'settings': {
-        hostOnly();
+        hostOnly('change the table settings');
         const st = t.settings;
         if (body.base !== undefined) st.base = clampInt(body.base, 0, 1000, 0);
         if (body.taiValue !== undefined) st.taiValue = clampInt(body.taiValue, 1, 1000, 1);
@@ -257,8 +271,8 @@ export class Room extends DurableObject {
 
       // New match: scores to 0, East deals.
       case 'start':
+        hostOnly('start a game');
         if (t.hand) throw new Error('A game is already in progress');
-        if (t.seats.some(s => !s)) throw new Error('Fill all four seats first');
         for (const s of t.seats) s.score = 0;
         Object.assign(t, { dealer: 0, streak: 0, dealerTurns: 0, handNumber: 0, history: [], waitSince: Date.now() });
         E.startHand(t);
@@ -268,7 +282,7 @@ export class Room extends DurableObject {
         t.hand = null;
         return;
       case 'reset':
-        this.table = E.newTable();
+        this.table = this.newTable();
         return;
 
       case 'action':
@@ -280,9 +294,9 @@ export class Room extends DurableObject {
     }
   }
 
-  // { name, seat? }: take an open seat, or take over from a computer player
-  // (keeping its hand and score). With no seat given, prefer the one a computer
-  // is holding for this person, then an open one, then a computer nobody is due back to.
+  // { name, seat? }: take over from a computer player, keeping its hand and score.
+  // With no seat given, prefer the one a computer is holding for this person,
+  // then one that nobody is due back to.
   join(ws, body) {
     const { seats } = this.table;
     const hello = ws.deserializeAttachment();
@@ -295,19 +309,18 @@ export class Room extends DurableObject {
     let seat = body.seat ?? null;
     if (seat === null) {
       seat = [
-        p => p?.was?.token === hello.token,
-        p => p?.was?.name.toLowerCase() === name.toLowerCase(),
-        p => !p,
-        p => p?.kind === 'bot' && !p.was,
-        p => p?.kind === 'bot',
+        p => p.was?.token === hello.token,
+        p => p.was?.name.toLowerCase() === name.toLowerCase(),
+        p => p.kind === 'bot' && !p.was,
+        p => p.kind === 'bot',
       ].map(test => seats.findIndex(test)).find(s => s >= 0);
       if (seat === undefined) throw new Error('All four seats are taken');
     }
     if (!Number.isInteger(seat) || seat < 0 || seat > 3) throw new Error('Bad seat');
-    if (seats[seat]?.kind === 'human') throw new Error('That seat is taken');
+    if (seats[seat].kind === 'human') throw new Error('That seat is taken');
 
     const token = crypto.randomUUID();
-    seats[seat] = { kind: 'human', name, token, score: seats[seat]?.score ?? 0 };
+    seats[seat] = { kind: 'human', name, token, score: seats[seat].score };
     ws.serializeAttachment({ ...hello, token });
     this.table.waitSince = Date.now();
     this.note(seat, `${name} takes over seat ${seat + 1}`);
