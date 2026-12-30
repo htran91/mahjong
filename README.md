@@ -6,7 +6,7 @@ A Taiwanese 16-tile mahjong table for friends and family: up to four people in t
 
 Open the site, press **New private table**, and send the link (`/r/k7m2qx`) to your friends. Anyone with the link can sit down.
 
-- **Your seat is remembered by your browser.** Refresh or lose signal and you're back where you were. A name alone never gets someone your seat.
+- **Your seat is remembered by your browser.** Refresh, lose signal or close the browser, then open the link again and you're back where you were. The home page also has a button for your last table. A name alone never gets someone your seat.
 - **Changing device?** ☰ → *Move my seat to another device* copies a personal link. Keep that one to yourself.
 - **Computers play every seat nobody has taken.** Their names start with "(Bot)". Anyone who joins takes over from one, even in the middle of a hand, and when someone leaves their seat a computer takes over from them.
 - **The host starts games and sets the table settings:** scoring, the time to claim a discard, computer speed and computer difficulty. That's whoever is in seat 1. If no person is in seat 1, it's the next person round the table. Any player can deal the next hand, or end the game.

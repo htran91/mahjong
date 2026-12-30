@@ -131,6 +131,7 @@
     font-size: 1.25rem; line-height: 1.05; text-align: center; text-wrap: balance; overflow-wrap: break-word;
     background: rgba(255,255,255,0.08); border: 1px solid var(--line);
     max-width: calc(100% - 4px); /* with margin, stays inside its container; long labels wrap */
+    text-decoration: none;
   }
   .btn:active { transform: translateY(1px) scale(0.98); }
   .btn:disabled { opacity: 0.45; cursor: default; }
@@ -494,7 +495,7 @@
 
   #toast { position: fixed; left: 50%; top: calc(var(--safe-t) + 54px); transform: translateX(-50%) translateY(-6px); background: rgba(0,0,0,0.85); color: #fff; padding: 10px 16px; font-size: 1rem; line-height: 1.35; opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; z-index: 40; width: max-content; max-width: min(460px, calc(100vw - 32px)); text-align: center; }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-  .conn { position: fixed; top: calc(var(--safe-t) + 6px); left: 50%; transform: translateX(-50%); font-size: 0.9375rem; padding: 6px 14px; background: #8a3b22; box-shadow: var(--pxb); z-index: 50; pointer-events: none; }
+  .conn { position: fixed; top: calc(var(--safe-t) + 6px); left: 50%; transform: translateX(-50%); font-size: 0.9375rem; padding: 6px 14px; background: #8a3b22; box-shadow: var(--pxb); z-index: 50; white-space: nowrap; }
 
   /* ════════ Pixel theme ════════
      Matches the pixel tile art: square corners, 2px notched ink borders
@@ -587,7 +588,7 @@
 </head>
 <body>
 
-<div id="conn" class="conn hidden">Reconnecting…</div>
+<button id="conn" class="conn hidden">Reconnecting…</button>
 
 <!-- ═════════ Lobby ═════════ -->
 <section id="lobby" class="hidden">
@@ -598,8 +599,19 @@
       <p>台灣十六張 · Taiwanese 16-tile · four seats</p>
     </div>
 
+    <!-- Until the table first appears -->
+    <div class="panel hidden" id="opening" role="status">
+      <h2 id="opening-title"></h2>
+      <p class="note" id="opening-note"></p>
+      <div class="lobby-cta"><button class="btn primary" id="opening-retry">Try again now</button></div>
+    </div>
+
     <!-- Home: no table chosen yet -->
     <div id="home" class="hidden">
+      <div class="panel hidden" id="last-table">
+        <h2>Your last table</h2>
+        <div class="lobby-cta"><a class="btn primary" id="last-link"></a></div>
+      </div>
       <div class="panel">
         <h2>Start a table</h2>
         <p class="note">You get a private link to send to your friends. Computers play any seats nobody takes.</p>
@@ -613,7 +625,6 @@
           <button class="btn" type="submit">Open</button>
         </form>
         <div class="err" id="code-err"></div>
-        <p class="note hidden" id="last-table">Your last table: <a id="last-link"></a></p>
       </div>
     </div>
 
@@ -857,51 +868,93 @@ let shownClaim = null, claimShownAt = 0; // the tile being claimed, and when it 
 
 // One WebSocket carries everything: our requests, their replies, and the
 // server's view of the table after every change (see src/room.js).
-let ws = null, retries = 0, retryTimer = 0, probeTimer = 0, nextId = 1;
+//
+// Phones often leave a connection hanging or drop it without telling the page,
+// above all after closing or switching apps. So nothing here waits forever: a
+// new connection has until `deadline` to show the table, and an open one has
+// until then to answer a ping. After that it is dropped and another one started.
+let ws = null, live = false; // live: this connection has shown us the table
+let fails = 0, triedAt = 0, deadline = 0, retryTimer = 0, nextId = 1;
 const waiting = new Map(); // request id → { resolve, reject }
 let gone = false;          // the table doesn't exist: stop trying
 
 function connect() {
   clearTimeout(retryTimer);
   const sock = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/rooms/${room}/ws`);
-  sock.onopen = () => post('hello', { token }).catch(() => {});
+  triedAt = Date.now();
+  setDeadline(Math.min(20000, 5000 + 4000 * fails)); // longer each time, in case the signal is just slow
+  sock.onopen = () => { if (sock === ws) post('hello', { token }).catch(() => {}); };
   sock.onmessage = e => {
     if (sock !== ws) return;
-    clearTimeout(probeTimer); probeTimer = 0;
+    if (live) setDeadline(0);
     if (e.data === 'pong') return;
     const m = JSON.parse(e.data);
-    if (m.view) { retries = 0; $('conn').classList.add('hidden'); return onState(m.view); }
+    if (m.gone) return tableGone(m.gone === 'ended');
+    if (m.view) { live = true; fails = 0; setDeadline(0); showConnection(); return onState(m.view); }
     const req = waiting.get(m.re);
     waiting.delete(m.re);
     if (req) m.error ? req.reject(new Error(m.error)) : req.resolve(m.data);
   };
   sock.onclose = e => {
     if (sock !== ws) return;
-    if (e.code === 4404) { ws = null; return tableGone(e.reason === 'ended'); }
-    disconnect();
-    retryTimer = setTimeout(connect, Math.min(15000, 1000 * 2 ** retries++));
+    if (e.code === 4404) return tableGone(e.reason === 'ended');
+    lost(Math.min(8000, 500 * 2 ** fails));
   };
+}
+function setDeadline(ms) {
+  clearTimeout(deadline);
+  deadline = ms && setTimeout(lost, ms);
 }
 function disconnect() {
   const old = ws;
   ws = null;
-  clearTimeout(probeTimer); probeTimer = 0;
-  $('conn').classList.remove('hidden');
+  live = false;
+  setDeadline(0);
+  clearTimeout(retryTimer);
   for (const req of waiting.values()) req.reject(new Error('Connection lost. Try again in a moment.'));
   waiting.clear();
   if (old) old.close();
 }
-// Phones drop sockets without telling the page, so check that the server still answers.
-function probe() {
-  if (!room || gone) return;
-  if (!ws) return connect();
-  if (ws.readyState !== WebSocket.OPEN || probeTimer) return;
-  ws.send('ping');
-  probeTimer = setTimeout(() => { disconnect(); connect(); }, 5000);
+function lost(pause = 0) {
+  disconnect();
+  fails++;
+  showConnection();
+  retryTimer = setTimeout(connect, pause);
 }
-setInterval(() => { if (ws) probe(); }, 25000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) probe(); });
-addEventListener('online', probe);
+function tryNow() { disconnect(); connect(); showConnection(); }
+
+// Is the server still there?
+function checkConnection() {
+  if (!live || deadline) return; // no connection yet, or already asking
+  if (ws.readyState !== WebSocket.OPEN) return lost(); // closed without telling us
+  ws.send('ping');
+  setDeadline(5000);
+}
+// Back from the background, or back online. A try that began before that may never finish.
+function wake() {
+  if (!room || gone) return;
+  if (live) return checkConnection();
+  if (!ws || Date.now() - triedAt > 2000) tryNow();
+}
+setInterval(checkConnection, 25000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+addEventListener('pageshow', e => { if (e.persisted) wake(); });
+addEventListener('online', wake);
+
+// Over a table that is already on screen, a label at the top. Before that, a panel
+// with a way out, so nobody is left looking at an empty page.
+function showConnection() {
+  if (gone) return;
+  $('conn').classList.toggle('hidden', live || !S);
+  $('conn').textContent = fails < 2 ? 'Reconnecting…' : "Can't reach the table. Tap to retry";
+  $('opening').classList.toggle('hidden', live || !!S);
+  if (live || S) return;
+  $('lobby').classList.remove('hidden');
+  $('opening-title').textContent = fails ? "Can't reach the table" : 'Opening the table…';
+  $('opening-note').textContent = fails ? `Check your signal. This page keeps trying${token ? ', and your seat is kept for you' : ''}.` : 'This should only take a moment.';
+}
+$('conn').addEventListener('click', tryNow);
+$('opening-retry').addEventListener('click', tryNow);
 
 function post(path, body = {}) {
   return new Promise((resolve, reject) => {
@@ -1666,9 +1719,9 @@ addEventListener('hashchange', () => { if (/^#seat=/.test(location.hash)) locati
 function showHome(message = '') {
   const last = store.get('mj-last-room', null);
   $('last-table').classList.toggle('hidden', !last);
-  if (last) { $('last-link').href = `/r/${last}`; $('last-link').textContent = last; }
+  if (last) { $('last-link').href = `/r/${last}`; $('last-link').textContent = `Go back to ${last}`; }
   $('create-err').textContent = message;
-  for (const id of ['game', 'table-lobby', 'lobby-home', 'lobby-reset', 'conn', 'menu', 'result', 'detail', 'table-sheet']) $(id).classList.add('hidden');
+  for (const id of ['game', 'table-lobby', 'opening', 'lobby-home', 'lobby-reset', 'conn', 'menu', 'result', 'detail', 'table-sheet']) $(id).classList.add('hidden');
   $('lobby').classList.remove('hidden');
   $('home').classList.remove('hidden');
 }
@@ -1676,6 +1729,7 @@ function tableGone(ended) {
   store.set(tokenKey, null);
   if (store.get('mj-last-room', null) === room) store.set('mj-last-room', null);
   gone = true;
+  disconnect();
   history.replaceState(null, '', '/');
   showHome(ended ? 'Everyone has left the game, so that table is closed.'
     : "That table doesn't exist, or nobody has played there for a day. Check the link, or start a new one.");
@@ -1698,7 +1752,7 @@ $('code-form').addEventListener('submit', e => {
   location.assign(`/r/${code}`);
 });
 
-if (room && CODE.test(room)) { $('invite-link').value = inviteUrl(); connect(); }
+if (room && CODE.test(room)) { $('invite-link').value = inviteUrl(); connect(); setTimeout(showConnection, 400); } // usually connected by then
 else if (room) tableGone();
 else showHome();
 </script>

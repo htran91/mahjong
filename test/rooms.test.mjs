@@ -42,8 +42,11 @@ describe('rooms', { concurrency: true }, () => {
 
   test('a code nobody created is refused', async () => {
     const ws = new WebSocket(`ws://${server.host}/api/rooms/zzzzzz/ws`);
+    const said = [];
+    ws.onmessage = e => said.push(JSON.parse(e.data));
     const { code } = await new Promise(r => { ws.onclose = r; });
     assert.equal(code, 4404);
+    assert.deepEqual(said, [{ gone: 'missing' }]); // in case the code gets lost on the way
   });
 
   test('tables are separate from each other', async () => {
